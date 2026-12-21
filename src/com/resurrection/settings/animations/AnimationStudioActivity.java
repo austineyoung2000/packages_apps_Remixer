@@ -14,6 +14,8 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.HardwareRenderer;
+import android.graphics.RenderNode;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -22,6 +24,7 @@ import android.os.Bundle;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
@@ -35,6 +38,8 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -102,6 +107,12 @@ public final class AnimationStudioActivity extends Activity {
     private TextView mSelectedDescription;
     private TextView mSelectedStyleLabel;
     private Animator mRunningPreview;
+    private FrameLayout mPageContainer;
+    private View mPageRoot;
+    private Animator mRunningPage;
+    private boolean mPageTransitionPending;
+    private boolean mPageBackRegistered;
+    private final OnBackInvokedCallback mPageBack = this::onBackPressed;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -145,15 +156,37 @@ public final class AnimationStudioActivity extends Activity {
     public void onBackPressed() {
         if (mPage != HOME) {
             mPage = HOME;
-            render();
+            renderNavigation(false);
         } else {
             super.onBackPressed();
         }
     }
 
     @Override
+    protected void onDestroy() {
+        if (mPageBackRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mPageBack);
+            mPageBackRegistered = false;
+        }
+        finishPageTransition();
+        super.onDestroy();
+    }
+
+    private void updatePageBackCallback() {
+        if (mPage != HOME && !mPageBackRegistered) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, mPageBack);
+            mPageBackRegistered = true;
+        } else if (mPage == HOME && mPageBackRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mPageBack);
+            mPageBackRegistered = false;
+        }
+    }
+
+    @Override
     protected void onStop() {
         stopPreview();
+        finishPageTransition();
         super.onStop();
     }
 
@@ -278,12 +311,47 @@ public final class AnimationStudioActivity extends Activity {
     }
 
     private void render() {
+        renderPage(false, false);
+    }
+
+    private void renderNavigation(boolean opening) {
+        renderPage(true, opening);
+    }
+
+    private void finishPageTransition() {
+        mPageTransitionPending = false;
+        if (mRunningPage != null) {
+            Animator running = mRunningPage;
+            mRunningPage = null;
+            running.cancel();
+        }
+        if (mPageContainer != null) {
+            for (int i = mPageContainer.getChildCount() - 1; i >= 0; i--) {
+                View child = mPageContainer.getChildAt(i);
+                if (child != mPageRoot) mPageContainer.removeViewAt(i);
+            }
+        }
+        if (mPageRoot != null) {
+            mPageRoot.setRenderEffect(null);
+            RrAnimationStyle.applyViewProgress(mPageRoot, RrAnimationStyle.FADE, 1f, true, 0);
+        }
+    }
+
+    private void renderPage(boolean navigate, boolean opening) {
+        finishPageTransition();
         stopPreview();
+        updatePageBackCallback();
         mPreview = null;
         mSelectedDescription = null;
         mSelectedStyleLabel = null;
         getWindow().setDecorFitsSystemWindows(false);
+        final View previous = mPageRoot;
         LinearLayout root = vertical();
+        android.util.TypedValue background = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.colorBackground, background, true);
+        root.setBackgroundColor(background.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && background.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT
+                ? background.data : mSurface);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets bars = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -318,9 +386,75 @@ public final class AnimationStudioActivity extends Activity {
         container.addView(mBody, bodyParams);
         scroll.addView(container, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
-        root.requestApplyInsets();
         if (mPage == HOME) renderHome(); else renderEditor();
+
+        if (mPageContainer == null) {
+            mPageContainer = new FrameLayout(this) {
+                @Override
+                public boolean onInterceptTouchEvent(MotionEvent event) {
+                    // Do not deliver clicks to the old page while it breaks apart.
+                    return mPageTransitionPending || mRunningPage != null
+                            || super.onInterceptTouchEvent(event);
+                }
+            };
+            setContentView(mPageContainer);
+        }
+        mPageRoot = root;
+        final int style = navigate ? readStyle(RrAnimationStyle.windowKey(opening))
+                : RrAnimationStyle.DEFAULT;
+        final boolean animate = previous != null && previous.getWidth() > 0
+                && previous.getHeight() > 0 && style != RrAnimationStyle.DEFAULT
+                && ValueAnimator.areAnimatorsEnabled();
+        if (!animate) {
+            mPageContainer.removeAllViews();
+            mPageContainer.addView(root, new FrameLayout.LayoutParams(-1, -1));
+            root.requestApplyInsets();
+            return;
+        }
+
+        final boolean outgoing = !opening || RrAnimationStyle.destroysOutgoingWindow(style);
+        final View animated = outgoing ? previous : root;
+        final long duration = RrAnimationStyle.duration(RrAnimationStyle.WINDOW_DURATION_MS,
+                RrAnimationStyle.speed(this, RrAnimationStyle.WINDOW_SPEED, UserHandle.myUserId()));
+        previous.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        mPageTransitionPending = true;
+        if (!outgoing) root.setAlpha(0f);
+        mPageContainer.addView(root, outgoing ? 0 : mPageContainer.getChildCount(),
+                new FrameLayout.LayoutParams(-1, -1));
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                root.removeOnLayoutChangeListener(this);
+                if (mPageRoot != root || !mPageTransitionPending) return;
+                mPageTransitionPending = false;
+                Animator anim;
+                if (style == RrAnimationStyle.FRACTURE) {
+                    try {
+                        anim = fracturePreview(animated, !outgoing, duration);
+                    } catch (RuntimeException e) {
+                        anim = RrAnimationStyle.viewAnimator(animated, style, !outgoing,
+                                duration, dp(64));
+                    }
+                } else {
+                    anim = RrAnimationStyle.viewAnimator(animated, style, !outgoing,
+                            duration, dp(64));
+                }
+                final Animator pageAnimation = anim;
+                mRunningPage = pageAnimation;
+                pageAnimation.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (mRunningPage == pageAnimation) {
+                            mRunningPage = null;
+                            finishPageTransition();
+                        }
+                    }
+                });
+                pageAnimation.start();
+            }
+        });
+        root.requestApplyInsets();
     }
 
     private void renderHome() {
@@ -409,7 +543,7 @@ public final class AnimationStudioActivity extends Activity {
         mOut = readStyle(OUT_KEYS[page]);
         mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[page], UserHandle.myUserId());
         mAction = readStyle(RrAnimationStyle.POWER_ACTION);
-        render();
+        renderNavigation(true);
     }
 
     private int selected() {
@@ -671,14 +805,23 @@ public final class AnimationStudioActivity extends Activity {
         final View preview = mPreview;
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         final int style = selected();
-        long base = mPage == TOAST ? (mExit ? 120 : 160) : (mExit ? 220 : 300);
+        long base = mPage == WINDOW ? RrAnimationStyle.WINDOW_DURATION_MS
+                : mPage == TOAST ? (mExit ? 120 : 160) : (mExit ? 220 : 300);
+        final boolean enter = !mExit && !(mPage == WINDOW
+                && RrAnimationStyle.destroysOutgoingWindow(style));
         final Animator anim;
         if (mPage == WINDOW && style == RrAnimationStyle.FRACTURE && preview.getWidth() > 0
                 && preview.getHeight() > 0) {
-            anim = fracturePreview(preview, !mExit, RrAnimationStyle.duration(300, mSpeed));
+            Animator fracture;
+            try {
+                fracture = fracturePreview(preview, enter, RrAnimationStyle.duration(RrAnimationStyle.WINDOW_DURATION_MS, mSpeed));
+            } catch (RuntimeException e) {
+                fracture = RrAnimationStyle.viewAnimator(preview, style, enter,
+                        RrAnimationStyle.duration(RrAnimationStyle.WINDOW_DURATION_MS, mSpeed), dp(64));
+            }
+            anim = fracture;
         } else {
-            if (mPage == WINDOW && RrAnimationStyle.isSurfaceStyle(style)) base = 300;
-            anim = RrAnimationStyle.viewAnimator(preview, style, !mExit,
+            anim = RrAnimationStyle.viewAnimator(preview, style, enter,
                     RrAnimationStyle.duration(base, mSpeed), dp(mPage == TOAST ? 28 : 64));
         }
         mRunningPreview = anim;
@@ -697,9 +840,27 @@ public final class AnimationStudioActivity extends Activity {
 
     private Animator fracturePreview(View preview, boolean enter, long duration) {
         FrameLayout stage = (FrameLayout) preview.getParent();
-        Bitmap sample = Bitmap.createBitmap(preview.getWidth(), preview.getHeight(),
-                Bitmap.Config.ARGB_8888);
-        preview.draw(new Canvas(sample));
+        int width = preview.getWidth();
+        int height = preview.getHeight();
+        if (width <= 0 || height <= 0 || (long) width * height > 5000000L) {
+            throw new IllegalArgumentException("Invalid fracture bounds");
+        }
+        final Bitmap sample;
+        if (preview.isHardwareAccelerated()) {
+            RenderNode page = new RenderNode("RR fracture page");
+            page.setPosition(0, 0, width, height);
+            Canvas recording = page.beginRecording(width, height);
+            try {
+                preview.draw(recording);
+            } finally {
+                page.endRecording();
+            }
+            sample = HardwareRenderer.createHardwareBitmap(page, width, height);
+        } else {
+            sample = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            preview.draw(new Canvas(sample));
+        }
+        if (sample == null) throw new IllegalStateException("Page capture failed");
         RrFracture shards = new RrFracture(sample);
         ValueAnimator animator = ValueAnimator.ofFloat(enter ? 0f : 1f, enter ? 1f : 0f);
         animator.setDuration(duration);
