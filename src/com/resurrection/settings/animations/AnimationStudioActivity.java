@@ -36,6 +36,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
@@ -400,7 +401,8 @@ public final class AnimationStudioActivity extends Activity {
             setContentView(mPageContainer);
         }
         mPageRoot = root;
-        final int style = navigate ? readStyle(RrAnimationStyle.windowKey(opening))
+        final int style = navigate ? RrAnimationStyle.style(this,
+                RrAnimationStyle.windowKey(opening), UserHandle.myUserId())
                 : RrAnimationStyle.DEFAULT;
         final boolean animate = previous != null && previous.getWidth() > 0
                 && previous.getHeight() > 0 && style != RrAnimationStyle.DEFAULT
@@ -475,6 +477,9 @@ public final class AnimationStudioActivity extends Activity {
         mBody.addView(hero);
         space(mBody, 18);
 
+        addMasterSwitch();
+        space(mBody, 12);
+
         for (int i = 0; i < TITLES.length; i++) {
             final int page = i;
             LinearLayout card = new LinearLayout(this);
@@ -523,6 +528,39 @@ public final class AnimationStudioActivity extends Activity {
         mBody.addView(reset);
     }
 
+    private void addMasterSwitch() {
+        LinearLayout enableCard = card();
+        Switch master = new Switch(this);
+        master.setText(R.string.rr_anim_enable);
+        master.setTextColor(mText);
+        master.setTextSize(16);
+        master.setMinHeight(dp(48));
+        master.setChecked(RrAnimationStyle.isEnabled(this, UserHandle.myUserId()));
+        enableCard.addView(master, new LinearLayout.LayoutParams(-1, -2));
+        enableCard.addView(label(master.isChecked() ? R.string.rr_anim_enabled_summary
+                : R.string.rr_anim_disabled_summary, 13, mSubtext, false));
+        master.setOnClickListener(v -> {
+            if (!master.isChecked()) {
+                if (!put(RrAnimationStyle.ENABLED, 0)) showSaveError();
+                render();
+                return;
+            }
+
+            // Do not activate any system effect until the user accepts the warning.
+            master.setChecked(false);
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.rr_anim_enable_warning_title)
+                    .setMessage(R.string.rr_anim_enable_warning)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.rr_anim_enable_confirm, (dialog, which) -> {
+                        if (!put(RrAnimationStyle.ENABLED, 1)) showSaveError();
+                        render();
+                    })
+                    .show();
+        });
+        mBody.addView(enableCard);
+    }
+
     private HubPreviewView previewArt(int page) {
         HubPreviewView art = new HubPreviewView(this, null);
         art.setKind(page == TOAST ? HubPreviewView.ANIMATION_TOAST
@@ -533,7 +571,7 @@ public final class AnimationStudioActivity extends Activity {
     }
 
     private int readStyle(String key) {
-        return RrAnimationStyle.style(this, key, UserHandle.myUserId());
+        return RrAnimationStyle.configuredStyle(this, key, UserHandle.myUserId());
     }
 
     private void open(int page) {
@@ -556,6 +594,10 @@ public final class AnimationStudioActivity extends Activity {
 
     private void renderEditor() {
         mBody.addView(label(SUMMARIES[mPage], 15, mSubtext, false));
+        space(mBody, 6);
+        mBody.addView(label(RrAnimationStyle.isEnabled(this, UserHandle.myUserId())
+                ? R.string.rr_anim_auto_save : R.string.rr_anim_auto_save_disabled,
+                13, mSubtext, false));
         space(mBody, 14);
         createPreview();
         space(mBody, 12);
@@ -599,6 +641,14 @@ public final class AnimationStudioActivity extends Activity {
                 } else {
                     mIn = style;
                 }
+                // Persist both directions so changing Appear cannot accidentally change an
+                // unset legacy Disappear value.
+                if (!saveDirectionStyles()) {
+                    showSaveError();
+                    reloadEditorSettings();
+                    render();
+                    return;
+                }
                 mSelectedDescription.setText(DESCRIPTIONS[style]);
                 if (mSelectedStyleLabel != null) mSelectedStyleLabel.setText(NAMES[style]);
                 playPreview();
@@ -622,6 +672,10 @@ public final class AnimationStudioActivity extends Activity {
                 if (mAction == style) actionGroup.check(id);
                 radio.setOnClickListener(v -> {
                     mAction = style;
+                    if (!put(RrAnimationStyle.POWER_ACTION, mAction)) {
+                        showSaveError();
+                        mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+                    }
                     // Rebuild the sample buttons with the new press feedback.
                     render();
                 });
@@ -649,11 +703,19 @@ public final class AnimationStudioActivity extends Activity {
         slider.setProgressTintList(ColorStateList.valueOf(mAccent));
         slider.setThumbTintList(ColorStateList.valueOf(mAccent));
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) { playPreview(); }
+            private boolean mDragging;
+            @Override public void onStartTrackingTouch(SeekBar s) { mDragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                mDragging = false;
+                saveSpeed(speed, s);
+                playPreview();
+            }
             @Override public void onProgressChanged(SeekBar s, int value, boolean user) {
+                if (!user) return;
                 mSpeed = RrAnimationStyle.MIN_SPEED + value * 10;
                 updateSpeed(speed);
+                // Keyboard/accessibility changes have no touch tracking callbacks.
+                if (!mDragging) saveSpeed(speed, s);
             }
         });
         speedCard.addView(slider);
@@ -663,15 +725,16 @@ public final class AnimationStudioActivity extends Activity {
             space(mBody, 12);
         }
         space(mBody, 4);
-        Button apply = button(R.string.rr_anim_apply, true);
-        apply.setOnClickListener(v -> apply());
-        apply.setMinimumHeight(dp(54));
-        mBody.addView(apply, new LinearLayout.LayoutParams(-1, -2));
-        space(mBody, 8);
         Button reset = button(R.string.rr_anim_reset, false);
         reset.setOnClickListener(v -> {
-            mIn = mOut = mAction = RrAnimationStyle.DEFAULT;
-            mSpeed = RrAnimationStyle.DEFAULT_SPEED;
+            boolean ok = put(IN_KEYS[mPage], RrAnimationStyle.DEFAULT);
+            ok &= put(OUT_KEYS[mPage], RrAnimationStyle.DEFAULT);
+            ok &= put(SPEED_KEYS[mPage], RrAnimationStyle.DEFAULT_SPEED);
+            if (mPage == POWER) {
+                ok &= put(RrAnimationStyle.POWER_ACTION, RrAnimationStyle.DEFAULT);
+            }
+            if (!ok) showSaveError();
+            reloadEditorSettings();
             render();
         });
         mBody.addView(reset);
@@ -890,25 +953,42 @@ public final class AnimationStudioActivity extends Activity {
         return Settings.Secure.putInt(getContentResolver(), key, value);
     }
 
-    private void apply() {
-        boolean ok = put(IN_KEYS[mPage], mIn);
-        ok &= put(OUT_KEYS[mPage], mOut);
-        ok &= put(SPEED_KEYS[mPage], mSpeed);
-        if (mPage == POWER) ok &= put(RrAnimationStyle.POWER_ACTION, mAction);
-        Toast.makeText(this, ok ? R.string.rr_anim_applied : R.string.rr_anim_error,
-                Toast.LENGTH_SHORT).show();
+    private void reloadEditorSettings() {
+        if (mPage == HOME) return;
+        mIn = readStyle(IN_KEYS[mPage]);
+        mOut = readStyle(OUT_KEYS[mPage]);
+        mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[mPage], UserHandle.myUserId());
+        mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+    }
+
+    private boolean saveDirectionStyles() {
+        boolean ok = put(OUT_KEYS[mPage], mOut);
+        ok &= put(IN_KEYS[mPage], mIn);
+        return ok;
+    }
+
+    private void saveSpeed(TextView label, SeekBar slider) {
+        if (!put(SPEED_KEYS[mPage], mSpeed)) {
+            showSaveError();
+            mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[mPage], UserHandle.myUserId());
+            updateSpeed(label);
+            slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / 10);
+        }
+    }
+
+    private void showSaveError() {
+        Toast.makeText(this, R.string.rr_anim_error, Toast.LENGTH_SHORT).show();
     }
 
     private void resetAll() {
-        boolean ok = true;
+        boolean ok = put(RrAnimationStyle.ENABLED, 0);
         for (int i = 0; i < IN_KEYS.length; i++) {
             ok &= put(IN_KEYS[i], RrAnimationStyle.DEFAULT);
             ok &= put(OUT_KEYS[i], RrAnimationStyle.DEFAULT);
             ok &= put(SPEED_KEYS[i], RrAnimationStyle.DEFAULT_SPEED);
         }
         ok &= put(RrAnimationStyle.POWER_ACTION, RrAnimationStyle.DEFAULT);
-        Toast.makeText(this, ok ? R.string.rr_anim_applied : R.string.rr_anim_error,
-                Toast.LENGTH_SHORT).show();
+        if (!ok) showSaveError();
         render();
     }
 }
