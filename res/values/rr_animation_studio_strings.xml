@@ -17,6 +17,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_time_echo">Time Echo</string>
+    <string name="rr_anim_time_echo_desc">Three translucent copies trail into a point of light in your system accent. Fades if unavailable.</string>
     <string name="rr_anim_ink_bleed">Ink Bleed</string>
     <string name="rr_anim_ink_bleed_desc">Surfaces gather into a drop of your system accent and spread back out. Fades if unavailable.</string>
     <string name="rr_anim_domino">Domino</string>

@@ -60,14 +60,15 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_fade, R.string.rr_anim_bounce, R.string.rr_anim_pixel_dissolve,
             R.string.rr_anim_fracture, R.string.rr_anim_liquid_peel,
             R.string.rr_anim_gravity_well, R.string.rr_anim_prism_shift, R.string.rr_anim_domino,
-            R.string.rr_anim_ink_bleed};
+            R.string.rr_anim_ink_bleed, R.string.rr_anim_time_echo};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
             R.string.rr_anim_bounce_desc, R.string.rr_anim_pixel_dissolve_desc,
             R.string.rr_anim_fracture_desc, R.string.rr_anim_liquid_peel_desc,
             R.string.rr_anim_gravity_well_desc, R.string.rr_anim_prism_shift_desc,
-            R.string.rr_anim_domino_desc, R.string.rr_anim_ink_bleed_desc};
+            R.string.rr_anim_domino_desc, R.string.rr_anim_ink_bleed_desc,
+            R.string.rr_anim_time_echo_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_OUT,
@@ -77,15 +78,18 @@ public final class AnimationStudioActivity extends Activity {
     private static final int[] WINDOW_STYLES = {0, 1, 2, 3, 4, 5, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL, RrAnimationStyle.PRISM_SHIFT,
-            RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
+            RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
+            RrAnimationStyle.TIME_ECHO};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
-            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
+            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
+            RrAnimationStyle.TIME_ECHO};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
-            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
+            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
+            RrAnimationStyle.TIME_ECHO};
 
     private int mPage = HOME;
     private boolean mExit;
