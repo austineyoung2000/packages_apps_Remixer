@@ -17,6 +17,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_gravity_well">Gravity Well</string>
+    <string name="rr_anim_gravity_well_desc">Pages spiral into a glowing point in your system accent and unfold in reverse. Unsupported windows fade.</string>
     <string name="rr_anim_liquid_peel">Liquid Peel</string>
     <string name="rr_anim_liquid_peel_desc">Pages curl away from the lower right and roll back into place. Unsupported windows fade.</string>
     <string name="rr_anim_fracture">Fracture</string>
