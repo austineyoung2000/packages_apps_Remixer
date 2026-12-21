@@ -17,6 +17,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_ink_bleed">Ink Bleed</string>
+    <string name="rr_anim_ink_bleed_desc">Pages gather into a drop of your system accent and spread back out. Unsupported windows fade.</string>
     <string name="rr_anim_domino">Domino</string>
     <string name="rr_anim_domino_desc">Tiles tip back in a diagonal wave, revealing edges in your system accent. Unsupported windows fade.</string>
     <string name="rr_anim_prism_shift">Prism Shift</string>

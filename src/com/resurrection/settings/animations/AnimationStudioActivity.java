@@ -61,14 +61,15 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_flip, R.string.rr_anim_zoom, R.string.rr_anim_slide,
             R.string.rr_anim_fade, R.string.rr_anim_bounce, R.string.rr_anim_pixel_dissolve,
             R.string.rr_anim_fracture, R.string.rr_anim_liquid_peel,
-            R.string.rr_anim_gravity_well, R.string.rr_anim_prism_shift, R.string.rr_anim_domino};
+            R.string.rr_anim_gravity_well, R.string.rr_anim_prism_shift, R.string.rr_anim_domino,
+            R.string.rr_anim_ink_bleed};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
             R.string.rr_anim_bounce_desc, R.string.rr_anim_pixel_dissolve_desc,
             R.string.rr_anim_fracture_desc, R.string.rr_anim_liquid_peel_desc,
             R.string.rr_anim_gravity_well_desc, R.string.rr_anim_prism_shift_desc,
-            R.string.rr_anim_domino_desc};
+            R.string.rr_anim_domino_desc, R.string.rr_anim_ink_bleed_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_OUT,
@@ -78,7 +79,7 @@ public final class AnimationStudioActivity extends Activity {
     private static final int[] WINDOW_STYLES = {0, 1, 2, 3, 4, 5, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL, RrAnimationStyle.PRISM_SHIFT,
-            RrAnimationStyle.DOMINO};
+            RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6};
 
@@ -671,7 +672,8 @@ public final class AnimationStudioActivity extends Activity {
                 || style == RrAnimationStyle.LIQUID_PEEL
                 || style == RrAnimationStyle.GRAVITY_WELL
                 || style == RrAnimationStyle.PRISM_SHIFT
-                || style == RrAnimationStyle.DOMINO;
+                || style == RrAnimationStyle.DOMINO
+                || style == RrAnimationStyle.INK_BLEED;
         final Animator anim;
         if (style == RrAnimationStyle.FRACTURE && preview.getWidth() > 0
                 && preview.getHeight() > 0) {
@@ -729,7 +731,9 @@ public final class AnimationStudioActivity extends Activity {
 
     private Animator maskPreview(View preview, int style, boolean enter, long duration) {
         final RuntimeShader mask;
-        if (style == RrAnimationStyle.DOMINO) {
+        if (style == RrAnimationStyle.INK_BLEED) {
+            mask = RrAnimationStyle.inkBleedMask(RrAnimationStyle.gravityAccent(this));
+        } else if (style == RrAnimationStyle.DOMINO) {
             mask = RrAnimationStyle.dominoMask(RrAnimationStyle.gravityAccent(this));
         } else if (style == RrAnimationStyle.PRISM_SHIFT) {
             mask = RrAnimationStyle.prismShiftMask(RrAnimationStyle.gravityAccent(this));
