@@ -17,6 +17,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_prism_shift">Prism Shift</string>
+    <string name="rr_anim_prism_shift_desc">Pages split into color bands and fold into a diagonal beam in your system accent. Unsupported windows fade.</string>
     <string name="rr_anim_gravity_well">Gravity Well</string>
     <string name="rr_anim_gravity_well_desc">Pages spiral into a glowing point in your system accent and unfold in reverse. Unsupported windows fade.</string>
     <string name="rr_anim_liquid_peel">Liquid Peel</string>
