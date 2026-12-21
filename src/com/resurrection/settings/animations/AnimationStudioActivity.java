@@ -12,6 +12,8 @@ import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.RenderEffect;
+import android.graphics.RuntimeShader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -54,18 +56,18 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_toast_summary, R.string.rr_anim_power_summary};
     private static final int[] NAMES = {R.string.rr_anim_default, R.string.rr_anim_rotation,
             R.string.rr_anim_flip, R.string.rr_anim_zoom, R.string.rr_anim_slide,
-            R.string.rr_anim_fade, R.string.rr_anim_bounce};
+            R.string.rr_anim_fade, R.string.rr_anim_bounce, R.string.rr_anim_pixel_dissolve};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
-            R.string.rr_anim_bounce_desc};
+            R.string.rr_anim_bounce_desc, R.string.rr_anim_pixel_dissolve_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_OUT,
             RrAnimationStyle.POWER_OUT};
     private static final String[] SPEED_KEYS = {RrAnimationStyle.WINDOW_SPEED,
             RrAnimationStyle.TOAST_SPEED, RrAnimationStyle.POWER_SPEED};
-    private static final int[] WINDOW_STYLES = {0, 1, 2, 3, 4, 5, 6};
+    private static final int[] WINDOW_STYLES = {0, 1, 2, 3, 4, 5, 6, RrAnimationStyle.PIXEL_DISSOLVE};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6};
 
@@ -654,11 +656,14 @@ public final class AnimationStudioActivity extends Activity {
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         final int style = selected();
         long base = mPage == TOAST ? (mExit ? 120 : 160) : (mExit ? 220 : 300);
-        Animator anim = RrAnimationStyle.viewAnimator(preview, style, !mExit,
+        Animator anim = style == RrAnimationStyle.PIXEL_DISSOLVE
+                ? pixelPreview(preview, !mExit, RrAnimationStyle.duration(300, mSpeed))
+                : RrAnimationStyle.viewAnimator(preview, style, !mExit,
                 RrAnimationStyle.duration(base, mSpeed), dp(mPage == TOAST ? 28 : 64));
         mRunningPreview = anim;
         anim.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) {
+                if (style == RrAnimationStyle.PIXEL_DISSOLVE) preview.setRenderEffect(null);
                 if (mRunningPreview == a) {
                     mRunningPreview = null;
                     // Restore the sample so an exit effect never leaves an empty preview.
@@ -668,6 +673,19 @@ public final class AnimationStudioActivity extends Activity {
             }
         });
         anim.start();
+    }
+
+    private Animator pixelPreview(View preview, boolean enter, long duration) {
+        RuntimeShader mask = RrAnimationStyle.pixelMask();
+        mask.setFloatUniform("size", Math.max(1, preview.getWidth()), Math.max(1, preview.getHeight()));
+        ValueAnimator animator = ValueAnimator.ofFloat(enter ? 0f : 1f, enter ? 1f : 0f);
+        animator.setDuration(duration);
+        animator.setInterpolator(new android.view.animation.LinearInterpolator());
+        animator.addUpdateListener(a -> {
+            mask.setFloatUniform("visibility", (float) a.getAnimatedValue());
+            preview.setRenderEffect(RenderEffect.createRuntimeShaderEffect(mask, "page"));
+        });
+        return animator;
     }
 
     private boolean put(String key, int value) {

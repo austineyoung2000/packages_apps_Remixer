@@ -17,6 +17,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_pixel_dissolve">Pixel Dissolve</string>
+    <string name="rr_anim_pixel_dissolve_desc">Pages dissolve into small squares and reassemble in reverse. Unsupported windows fade.</string>
     <string name="rr_anim_bounce">Bounce</string>
     <string name="rr_anim_default_desc">Keep the original Android or RR animation. Preview is illustrative.</string>
     <string name="rr_anim_rotation_desc">Rotate and fade around the center.</string>
