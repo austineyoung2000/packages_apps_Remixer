@@ -14,8 +14,6 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.RenderEffect;
-import android.graphics.RuntimeShader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -80,8 +78,14 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL, RrAnimationStyle.PRISM_SHIFT,
             RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
-    private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6};
-    private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6};
+    private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
+            RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
+            RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
+            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
+    private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6,
+            RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
+            RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
+            RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED};
 
     private int mPage = HOME;
     private boolean mExit;
@@ -668,26 +672,18 @@ public final class AnimationStudioActivity extends Activity {
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         final int style = selected();
         long base = mPage == TOAST ? (mExit ? 120 : 160) : (mExit ? 220 : 300);
-        final boolean shaderPreview = style == RrAnimationStyle.PIXEL_DISSOLVE
-                || style == RrAnimationStyle.LIQUID_PEEL
-                || style == RrAnimationStyle.GRAVITY_WELL
-                || style == RrAnimationStyle.PRISM_SHIFT
-                || style == RrAnimationStyle.DOMINO
-                || style == RrAnimationStyle.INK_BLEED;
         final Animator anim;
-        if (style == RrAnimationStyle.FRACTURE && preview.getWidth() > 0
+        if (mPage == WINDOW && style == RrAnimationStyle.FRACTURE && preview.getWidth() > 0
                 && preview.getHeight() > 0) {
             anim = fracturePreview(preview, !mExit, RrAnimationStyle.duration(300, mSpeed));
-        } else if (shaderPreview) {
-            anim = maskPreview(preview, style, !mExit, RrAnimationStyle.duration(300, mSpeed));
         } else {
+            if (mPage == WINDOW && RrAnimationStyle.isSurfaceStyle(style)) base = 300;
             anim = RrAnimationStyle.viewAnimator(preview, style, !mExit,
                     RrAnimationStyle.duration(base, mSpeed), dp(mPage == TOAST ? 28 : 64));
         }
         mRunningPreview = anim;
         anim.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) {
-                if (shaderPreview) preview.setRenderEffect(null);
                 if (mRunningPreview == a) {
                     mRunningPreview = null;
                     // Restore the sample so an exit effect never leaves an empty preview.
@@ -726,32 +722,6 @@ public final class AnimationStudioActivity extends Activity {
             }
         });
         animator.addUpdateListener(a -> layer.invalidate());
-        return animator;
-    }
-
-    private Animator maskPreview(View preview, int style, boolean enter, long duration) {
-        final RuntimeShader mask;
-        if (style == RrAnimationStyle.INK_BLEED) {
-            mask = RrAnimationStyle.inkBleedMask(RrAnimationStyle.gravityAccent(this));
-        } else if (style == RrAnimationStyle.DOMINO) {
-            mask = RrAnimationStyle.dominoMask(RrAnimationStyle.gravityAccent(this));
-        } else if (style == RrAnimationStyle.PRISM_SHIFT) {
-            mask = RrAnimationStyle.prismShiftMask(RrAnimationStyle.gravityAccent(this));
-        } else if (style == RrAnimationStyle.GRAVITY_WELL) {
-            mask = RrAnimationStyle.gravityWellMask(RrAnimationStyle.gravityAccent(this));
-        } else if (style == RrAnimationStyle.LIQUID_PEEL) {
-            mask = RrAnimationStyle.liquidPeelMask();
-        } else {
-            mask = RrAnimationStyle.pixelMask();
-        }
-        mask.setFloatUniform("size", Math.max(1, preview.getWidth()), Math.max(1, preview.getHeight()));
-        ValueAnimator animator = ValueAnimator.ofFloat(enter ? 0f : 1f, enter ? 1f : 0f);
-        animator.setDuration(duration);
-        animator.setInterpolator(new android.view.animation.LinearInterpolator());
-        animator.addUpdateListener(a -> {
-            mask.setFloatUniform("visibility", (float) a.getAnimatedValue());
-            preview.setRenderEffect(RenderEffect.createRuntimeShaderEffect(mask, "page"));
-        });
         return animator;
     }
 
