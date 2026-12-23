@@ -67,7 +67,8 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_fracture, R.string.rr_anim_liquid_peel,
             R.string.rr_anim_gravity_well, R.string.rr_anim_prism_shift, R.string.rr_anim_domino,
             R.string.rr_anim_ink_bleed, R.string.rr_anim_time_echo,
-            R.string.rr_anim_pulse_collapse};
+            R.string.rr_anim_pulse_collapse, R.string.rr_anim_rift, R.string.rr_anim_shockwave,
+            R.string.rr_anim_phoenix};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
@@ -75,7 +76,9 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_fracture_desc, R.string.rr_anim_liquid_peel_desc,
             R.string.rr_anim_gravity_well_desc, R.string.rr_anim_prism_shift_desc,
             R.string.rr_anim_domino_desc, R.string.rr_anim_ink_bleed_desc,
-            R.string.rr_anim_time_echo_desc, R.string.rr_anim_pulse_collapse_desc};
+            R.string.rr_anim_time_echo_desc, R.string.rr_anim_pulse_collapse_desc,
+            R.string.rr_anim_rift_desc, R.string.rr_anim_shockwave_desc,
+            R.string.rr_anim_phoenix_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW_EXIT, RrAnimationStyle.TOAST_OUT,
@@ -86,17 +89,23 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL, RrAnimationStyle.PRISM_SHIFT,
             RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
+            RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
+            RrAnimationStyle.PHOENIX};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
             RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
+            RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
+            RrAnimationStyle.PHOENIX};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
             RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
+            RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
+            RrAnimationStyle.PHOENIX};
 
     private static final int SPEED_STEP = 5;
 

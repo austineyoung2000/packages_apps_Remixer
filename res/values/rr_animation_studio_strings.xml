@@ -26,7 +26,13 @@
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
     <string name="rr_anim_pulse_collapse">Pulse Collapse</string>
-    <string name="rr_anim_pulse_collapse_desc">A glowing heartbeat splits open to reveal the screen and folds back into a pulse on exit.</string>
+    <string name="rr_anim_pulse_collapse_desc">A heartbeat in your accent color splits open to reveal the screen and folds back into a pulse on exit.</string>
+    <string name="rr_anim_rift">Resurrection Rift</string>
+    <string name="rr_anim_rift_desc">A jagged seam in your accent color opens from the center and seals on exit.</string>
+    <string name="rr_anim_shockwave">Heartbeat Shockwave</string>
+    <string name="rr_anim_shockwave_desc">A heartbeat sends a ripple in your accent color across the screen. The ring contracts on exit.</string>
+    <string name="rr_anim_phoenix">Phoenix</string>
+    <string name="rr_anim_phoenix_desc">Wings and sparks rise in your accent color and sweep down on exit.</string>
     <string name="rr_anim_time_echo">Time Echo</string>
     <string name="rr_anim_time_echo_desc">Three translucent copies trail into a point of light in your system accent. Fades if unavailable.</string>
     <string name="rr_anim_ink_bleed">Ink Bleed</string>
