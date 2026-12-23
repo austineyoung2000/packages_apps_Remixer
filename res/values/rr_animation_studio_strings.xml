@@ -100,4 +100,12 @@
     <string name="rr_anim_rr">RR</string>
     <string name="rr_anim_search">Search animations</string>
     <string name="rr_anim_no_results">No matching animations</string>
+    <string name="rr_anim_unicorn_rush">Unicorn Rush</string>
+    <string name="rr_anim_unicorn_rush_desc">A unicorn leads the window in with trails of light and sweeps it away on exit.</string>
+    <string name="rr_anim_horn_split">Horn Split</string>
+    <string name="rr_anim_horn_split_desc">A crystal horn draws the two halves together and splits the window on exit.</string>
+    <string name="rr_anim_kangbow">Kangbow</string>
+    <string name="rr_anim_kangbow_desc">The window rides a ribbon of your accent color and follows the curve back on exit.</string>
+    <string name="rr_anim_unicorn_dust">Unicorn Dust</string>
+    <string name="rr_anim_unicorn_dust_desc">Glowing pixels form the window and scatter into a unicorn silhouette on exit.</string>
 </resources>

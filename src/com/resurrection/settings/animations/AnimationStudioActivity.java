@@ -71,7 +71,11 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_flatline,
             R.string.rr_anim_quantum_stitch,
             R.string.rr_anim_rr_overdrive,
-            R.string.rr_anim_singularity};
+            R.string.rr_anim_singularity,
+            R.string.rr_anim_unicorn_rush,
+            R.string.rr_anim_horn_split,
+            R.string.rr_anim_kangbow,
+            R.string.rr_anim_unicorn_dust};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
@@ -86,7 +90,11 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_flatline_desc,
             R.string.rr_anim_quantum_stitch_desc,
             R.string.rr_anim_rr_overdrive_desc,
-            R.string.rr_anim_singularity_desc};
+            R.string.rr_anim_singularity_desc,
+            R.string.rr_anim_unicorn_rush_desc,
+            R.string.rr_anim_horn_split_desc,
+            R.string.rr_anim_kangbow_desc,
+            R.string.rr_anim_unicorn_dust_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW_EXIT, RrAnimationStyle.TOAST_OUT,
@@ -102,7 +110,9 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.PHOENIX, RrAnimationStyle.RESURRECTION,
             RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE,
             RrAnimationStyle.FLATLINE, RrAnimationStyle.QUANTUM_STITCH,
-            RrAnimationStyle.RR_OVERDRIVE, RrAnimationStyle.SINGULARITY};
+            RrAnimationStyle.RR_OVERDRIVE, RrAnimationStyle.SINGULARITY,
+            RrAnimationStyle.UNICORN_RUSH, RrAnimationStyle.HORN_SPLIT,
+            RrAnimationStyle.KANGBOW, RrAnimationStyle.UNICORN_DUST};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
@@ -738,6 +748,10 @@ public final class AnimationStudioActivity extends Activity {
             R.drawable.rr_anim_quantum_stitch_art,
             R.drawable.rr_anim_rr_overdrive_art,
             R.drawable.rr_anim_singularity_art,
+            R.drawable.rr_anim_unicorn_rush_art,
+            R.drawable.rr_anim_horn_split_art,
+            R.drawable.rr_anim_kangbow_art,
+            R.drawable.rr_anim_unicorn_dust_art,
     };
     private final android.util.LruCache<Integer, Bitmap> mWindowBitmaps =
             new android.util.LruCache<Integer, Bitmap>(6 * 1024 * 1024) {
