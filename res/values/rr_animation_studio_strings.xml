@@ -70,7 +70,7 @@
     <string name="rr_anim_action_style">Action button feedback</string>
     <string name="rr_anim_speed">Speed</string>
     <string name="rr_anim_speed_value">Speed · %1$s×</string>
-    <string name="rr_anim_speed_info">Choose 0.25× for quarter speed or 1.5× for faster playback. Only custom styles use this speed. System animation scales still apply.</string>
+    <string name="rr_anim_speed_info">Window animations start at 0.5×. Toast and power menu animations start at 0.25×. Only custom styles use this speed. System animation scales still apply.</string>
     <string name="rr_anim_back">Back</string>
     <string name="rr_anim_play">Play preview</string>
     <string name="rr_anim_preview_window">App window</string>
@@ -84,4 +84,12 @@
     <string name="rr_anim_reset_all">Reset all animations</string>
     <string name="rr_anim_reset_message">Disable Animation Studio and restore the original animation styles and speeds?</string>
     <string name="rr_anim_current_pair">%1$s in · %2$s out</string>
+    <string name="rr_anim_flatline">Flatline</string>
+    <string name="rr_anim_flatline_desc">A heartbeat flattens into a line that opens into the page and folds back on exit.</string>
+    <string name="rr_anim_quantum_stitch">Quantum Stitch</string>
+    <string name="rr_anim_quantum_stitch_desc">Alternating threads stitch the page together and unravel on exit.</string>
+    <string name="rr_anim_rr_overdrive">RR Overdrive</string>
+    <string name="rr_anim_rr_overdrive_desc">The page rushes forward with colored trails and zooms away on exit.</string>
+    <string name="rr_anim_singularity">Singularity</string>
+    <string name="rr_anim_singularity_desc">A glowing orbit opens into the page and draws it back in on exit.</string>
 </resources>

@@ -69,7 +69,11 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_ink_bleed, R.string.rr_anim_time_echo,
             R.string.rr_anim_pulse_collapse, R.string.rr_anim_rift, R.string.rr_anim_shockwave,
             R.string.rr_anim_phoenix, R.string.rr_anim_resurrection, R.string.rr_anim_eclipse,
-            R.string.rr_anim_neural_surge};
+            R.string.rr_anim_neural_surge,
+            R.string.rr_anim_flatline,
+            R.string.rr_anim_quantum_stitch,
+            R.string.rr_anim_rr_overdrive,
+            R.string.rr_anim_singularity};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
@@ -80,7 +84,11 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_time_echo_desc, R.string.rr_anim_pulse_collapse_desc,
             R.string.rr_anim_rift_desc, R.string.rr_anim_shockwave_desc,
             R.string.rr_anim_phoenix_desc, R.string.rr_anim_resurrection_desc,
-            R.string.rr_anim_eclipse_desc, R.string.rr_anim_neural_surge_desc};
+            R.string.rr_anim_eclipse_desc, R.string.rr_anim_neural_surge_desc,
+            R.string.rr_anim_flatline_desc,
+            R.string.rr_anim_quantum_stitch_desc,
+            R.string.rr_anim_rr_overdrive_desc,
+            R.string.rr_anim_singularity_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW_EXIT, RrAnimationStyle.TOAST_OUT,
@@ -94,7 +102,9 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
             RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
             RrAnimationStyle.PHOENIX, RrAnimationStyle.RESURRECTION,
-            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE};
+            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE,
+            RrAnimationStyle.FLATLINE, RrAnimationStyle.QUANTUM_STITCH,
+            RrAnimationStyle.RR_OVERDRIVE, RrAnimationStyle.SINGULARITY};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
@@ -102,7 +112,9 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
             RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
             RrAnimationStyle.PHOENIX, RrAnimationStyle.RESURRECTION,
-            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE};
+            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE,
+            RrAnimationStyle.FLATLINE, RrAnimationStyle.QUANTUM_STITCH,
+            RrAnimationStyle.RR_OVERDRIVE, RrAnimationStyle.SINGULARITY};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
@@ -110,7 +122,9 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE,
             RrAnimationStyle.RESURRECTION_RIFT, RrAnimationStyle.HEARTBEAT_SHOCKWAVE,
             RrAnimationStyle.PHOENIX, RrAnimationStyle.RESURRECTION,
-            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE};
+            RrAnimationStyle.RR_ECLIPSE, RrAnimationStyle.NEURAL_SURGE,
+            RrAnimationStyle.FLATLINE, RrAnimationStyle.QUANTUM_STITCH,
+            RrAnimationStyle.RR_OVERDRIVE, RrAnimationStyle.SINGULARITY};
 
     private static final int SPEED_STEP = 5;
 
@@ -710,12 +724,13 @@ public final class AnimationStudioActivity extends Activity {
             speedCard.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
             space(speedCard, 14);
         }
+        mSpeed = Math.max(minimumSpeed(), mSpeed);
         TextView speed = label(R.string.rr_anim_speed, 16, mText, true);
         updateSpeed(speed);
         speedCard.addView(speed);
         SeekBar slider = new SeekBar(this);
-        slider.setMax((RrAnimationStyle.MAX_SPEED - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
-        slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
+        slider.setMax((RrAnimationStyle.MAX_SPEED - minimumSpeed()) / SPEED_STEP);
+        slider.setProgress((mSpeed - minimumSpeed()) / SPEED_STEP);
         slider.setContentDescription(getString(R.string.rr_anim_speed));
         slider.setProgressTintList(ColorStateList.valueOf(mAccent));
         slider.setThumbTintList(ColorStateList.valueOf(mAccent));
@@ -729,7 +744,7 @@ public final class AnimationStudioActivity extends Activity {
             }
             @Override public void onProgressChanged(SeekBar s, int value, boolean user) {
                 if (!user) return;
-                mSpeed = RrAnimationStyle.MIN_SPEED + value * SPEED_STEP;
+                mSpeed = minimumSpeed() + value * SPEED_STEP;
                 updateSpeed(speed);
                 // Keyboard/accessibility changes have no touch tracking callbacks.
                 if (!mDragging) saveSpeed(speed, s);
@@ -769,6 +784,10 @@ public final class AnimationStudioActivity extends Activity {
         radio.setMinHeight(dp(48));
         radio.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
         return radio;
+    }
+
+    private int minimumSpeed() {
+        return RrAnimationStyle.minimumSpeed(SPEED_KEYS[mPage]);
     }
 
     private void updateSpeed(TextView text) {
@@ -990,7 +1009,7 @@ public final class AnimationStudioActivity extends Activity {
             showSaveError();
             mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[mPage], UserHandle.myUserId());
             updateSpeed(label);
-            slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
+            slider.setProgress((mSpeed - minimumSpeed()) / SPEED_STEP);
         }
     }
 
