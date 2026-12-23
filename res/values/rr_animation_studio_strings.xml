@@ -126,4 +126,7 @@
     <string name="rr_anim_real_dark_desc">A beam reveals the window from darkness and draws the shade back down on exit.</string>
     <string name="rr_anim_slim_ribbon">Slim Ribbon</string>
     <string name="rr_anim_slim_ribbon_desc">Alternating horizontal strips slide together and separate on exit.</string>
+    <string name="rr_anim_test_toast">Test Toast</string>
+    <string name="rr_anim_test_message">Animation Studio test toast</string>
+    <string name="rr_anim_test_disabled">Animation Studio is off. Showing the default toast.</string>
 </resources>
