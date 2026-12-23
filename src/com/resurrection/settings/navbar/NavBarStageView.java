@@ -90,6 +90,13 @@ public class NavBarStageView extends View {
     private final String mDraft;
     private final int mAccent;
     private Shader mWallpaper;
+    private com.android.internal.policy.RrNavButton.Art[] mArtwork;
+
+    void setArtwork(com.android.internal.policy.RrNavButton.Art[] artwork) {
+        mArtwork = artwork;
+        invalidate();
+    }
+
     private Drawable[] mIcons = new Drawable[3];
     private Drawable mArrowStart;
     private Drawable mArrowEnd;
@@ -318,6 +325,11 @@ public class NavBarStageView extends View {
             float cx = left + spots[i] * width;
             if (button == HOME && !mTyping && now != 0) {
                 ripple(canvas, cx, cy, now);
+            }
+            if (mArtwork != null && mArtwork[button] != null && !(button == BACK && mTyping)) {
+                float gap = Math.min(spots[1] - spots[0], spots[2] - spots[1]) * width;
+                mArtwork[button].draw(canvas, cx, cy, gap, bottom - top, color(button));
+                continue;
             }
             Drawable icon = mIcons[button];
             if (icon != null) {

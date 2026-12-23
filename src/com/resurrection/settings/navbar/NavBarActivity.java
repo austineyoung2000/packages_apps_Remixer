@@ -155,6 +155,7 @@ public class NavBarActivity extends CollapsingToolbarBaseActivity {
     private int mRipple;
     private State mState;
     private State mApplied;
+    private NavArtworkEditor mArtwork;
 
     public static String currentName(Context context) {
         return NavBarStyles.currentName(context);
@@ -172,6 +173,14 @@ public class NavBarActivity extends CollapsingToolbarBaseActivity {
         mLayouts = getResources().getStringArray(R.array.remixer_navbar_layout_entries);
         mApplied = read();
         mState = mApplied.copy();
+        if (savedInstanceState != null && savedInstanceState.containsKey("rr_nav_pack")) {
+            mState.style = savedInstanceState.getString("rr_nav_pack");
+            mState.swap = savedInstanceState.getBoolean("rr_nav_swap");
+            mState.arrows = savedInstanceState.getBoolean("rr_nav_arrows");
+            mState.layout = savedInstanceState.getInt("rr_nav_layout");
+            mState.height = savedInstanceState.getInt("rr_nav_height");
+            mState.tint = savedInstanceState.getInt("rr_nav_tint");
+        }
 
         View stage = findViewById(R.id.navbar_style_stage);
         stage.setBackground(mUi.stage());
@@ -247,7 +256,29 @@ public class NavBarActivity extends CollapsingToolbarBaseActivity {
 
         mApply = findViewById(R.id.navbar_style_apply);
         mApply.setOnClickListener(v -> apply());
+        LinearLayout editor = findViewById(R.id.rr_nav_art_editor);
+        editor.setBackground(mUi.shape(mSurface, 0, 22, 0));
+        mArtwork = new NavArtworkEditor(this, editor, mStage, mUi, savedInstanceState,
+                this::updateApply);
         update();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("rr_nav_pack", mState.style);
+        out.putBoolean("rr_nav_swap", mState.swap);
+        out.putBoolean("rr_nav_arrows", mState.arrows);
+        out.putInt("rr_nav_layout", mState.layout);
+        out.putInt("rr_nav_height", mState.height);
+        out.putInt("rr_nav_tint", mState.tint);
+        mArtwork.save(out);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (mArtwork != null) mArtwork.result(request, result, data);
     }
 
     private int dp(float value) {
@@ -414,8 +445,12 @@ public class NavBarActivity extends CollapsingToolbarBaseActivity {
         mHeightValue.setText(getString(R.string.navbar_style_height_value,
                 mNumbers.format(HEIGHT_DP[mState.height])));
         mTintValue.setText(TINT_VALUES[mState.tint]);
-        boolean pending = !mState.equals(mApplied);
-        mApply.setEnabled(pending);
+        updateApply();
+    }
+
+    private void updateApply() {
+        boolean pending = !mState.equals(mApplied) || (mArtwork != null && mArtwork.changed());
+        mApply.setEnabled(pending && (mArtwork == null || !mArtwork.loading()));
         mApply.setText(pending ? R.string.charging_apply : R.string.charging_applied);
         mApply.setBackgroundTintList(ColorStateList.valueOf(pending ? mUi.accent : mSurface));
         mApply.setTextColor(pending ? INK : mMuted);
@@ -468,6 +503,11 @@ public class NavBarActivity extends CollapsingToolbarBaseActivity {
         }
         if (mState.arrows != mApplied.arrows) {
             LineageSettings.System.putIntForUser(cr, ARROWS, mState.arrows ? 1 : 0, user);
+        }
+        if (!mArtwork.apply()) {
+            Toast.makeText(this, R.string.navbar_style_failed, Toast.LENGTH_SHORT).show();
+            updateApply();
+            return;
         }
         mApplied = mState.copy();
         update();
