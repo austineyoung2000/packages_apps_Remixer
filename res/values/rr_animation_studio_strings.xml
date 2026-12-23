@@ -33,6 +33,12 @@
     <string name="rr_anim_shockwave_desc">A heartbeat sends a ripple in your accent color across the screen. The ring contracts on exit.</string>
     <string name="rr_anim_phoenix">Phoenix</string>
     <string name="rr_anim_phoenix_desc">Wings and sparks rise in your accent color and sweep down on exit.</string>
+    <string name="rr_anim_resurrection">Resurrection</string>
+    <string name="rr_anim_resurrection_desc">Glowing embers in your accent color rise to form the screen and scatter on exit.</string>
+    <string name="rr_anim_eclipse">RR Eclipse</string>
+    <string name="rr_anim_eclipse_desc">A halo in your accent color opens around a dark disc and closes on exit.</string>
+    <string name="rr_anim_neural_surge">Neural Surge</string>
+    <string name="rr_anim_neural_surge_desc">A web of light in your accent color spreads from the center and recedes on exit.</string>
     <string name="rr_anim_time_echo">Time Echo</string>
     <string name="rr_anim_time_echo_desc">Three translucent copies trail into a point of light in your system accent. Fades if unavailable.</string>
     <string name="rr_anim_ink_bleed">Ink Bleed</string>
