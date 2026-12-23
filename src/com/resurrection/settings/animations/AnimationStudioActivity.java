@@ -32,8 +32,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -136,7 +134,7 @@ public final class AnimationStudioActivity extends Activity {
     private boolean mNight;
     private LinearLayout mBody;
     private View mPreview;
-    private TextView mSelectedDescription;
+    private LinearLayout mBanner;
     private TextView mSelectedStyleLabel;
     private Animator mRunningPreview;
     private FrameLayout mPageContainer;
@@ -152,16 +150,7 @@ public final class AnimationStudioActivity extends Activity {
         mSurface = getColor(com.android.internal.R.color.materialColorSurfaceBright);
         mText = getColor(com.android.internal.R.color.materialColorOnSurface);
         mSubtext = getColor(com.android.internal.R.color.materialColorOnSurfaceVariant);
-        android.util.TypedValue accent = new android.util.TypedValue();
-        getTheme().resolveAttribute(android.R.attr.colorAccent, accent, true);
-        mAccent = accent.resourceId != 0 ? getColor(accent.resourceId) : accent.data;
-        mOnAccent = ColorUtils.calculateLuminance(mAccent) > 0.45 ? Color.BLACK : Color.WHITE;
-        float[] hsl = new float[3];
-        ColorUtils.colorToHSL(getColor(android.R.color.system_accent1_500), hsl);
-        mAccentHue = hsl[0];
-        mAccentSaturation = hsl[1] < 0.12f ? 0f : 1f;
-        mNight = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        updateAccent();
         if (state != null) {
             mPage = state.getInt("page", HOME);
             mExit = state.getBoolean("exit");
@@ -169,6 +158,7 @@ public final class AnimationStudioActivity extends Activity {
             mOut = state.getInt("out");
             mSpeed = state.getInt("speed", 100);
             mAction = state.getInt("action");
+            mSheet = state.getInt("sheet", 0);
         }
         render();
     }
@@ -182,6 +172,7 @@ public final class AnimationStudioActivity extends Activity {
         state.putInt("out", mOut);
         state.putInt("speed", mSpeed);
         state.putInt("action", mAction);
+        state.putInt("sheet", mSheet);
     }
 
     @Override
@@ -222,6 +213,34 @@ public final class AnimationStudioActivity extends Activity {
         super.onStop();
     }
 
+    private int mSeed;
+
+    private void updateAccent() {
+        mNight = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        mSeed = RrAnimationStyle.signatureAccent(this);
+        float[] hsl = new float[3];
+        ColorUtils.colorToHSL(mSeed, hsl);
+        mAccentHue = hsl[0];
+        mAccentSaturation = hsl[1];
+        // Preserve the preset hue, lifting near-black controls off the dark preview.
+        mAccent = mSeed;
+        while (ColorUtils.calculateContrast(mAccent, Color.BLACK) < 3.0) {
+            mAccent = ColorUtils.blendARGB(mAccent, Color.WHITE, .12f);
+        }
+        mOnAccent = ColorUtils.calculateContrast(Color.WHITE, mAccent) >= 4.5
+                ? Color.WHITE : Color.BLACK;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mSeed != RrAnimationStyle.signatureAccent(this)) {
+            updateAccent();
+            render();
+        }
+    }
+
     private int dp(float n) {
         return Math.round(n * getResources().getDisplayMetrics().density);
     }
@@ -245,10 +264,9 @@ public final class AnimationStudioActivity extends Activity {
                 round(color, radius), round(Color.WHITE, radius));
     }
 
-    /** Same hue-offset palette as Remixer's Everything cards. */
+    /** Derive surfaces and artwork from the same preset as the signature effects. */
     private int sectionColor(int page, float saturation, float lightness) {
-        float offset = page == TOAST ? -38f : page == POWER ? 54f : 8f;
-        float hue = (mAccentHue + offset + 360f) % 360f;
+        float hue = mAccentHue;
         return ColorUtils.HSLToColor(new float[] {
                 hue, saturation * mAccentSaturation, lightness});
     }
@@ -280,6 +298,15 @@ public final class AnimationStudioActivity extends Activity {
         if (mPage == HOME) return mSurface;
         return ColorUtils.blendARGB(mSurface, sectionColor(mPage, 0.70f, 0.48f),
                 mNight ? 0.12f : 0.07f);
+    }
+
+    private int accentOn(int surface) {
+        int ink = mAccent;
+        for (int i = 0; i < 16 && ColorUtils.calculateContrast(ink, surface) < 3.0; i++) {
+            ink = ColorUtils.blendARGB(ink, ColorUtils.calculateLuminance(surface) > .18
+                    ? Color.BLACK : Color.WHITE, .15f);
+        }
+        return ink;
     }
 
     private ImageView mark(int color) {
@@ -331,7 +358,7 @@ public final class AnimationStudioActivity extends Activity {
         Button button = new Button(this);
         button.setText(text);
         button.setAllCaps(false);
-        button.setTextColor(filled ? mOnAccent : mAccent);
+        button.setTextColor(filled ? mOnAccent : accentOn(editorSurface()));
         button.setBackgroundTintList(null);
         button.setBackground(ripple(filled ? mAccent : editorSurface(), 24));
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -374,7 +401,7 @@ public final class AnimationStudioActivity extends Activity {
         stopPreview();
         updatePageBackCallback();
         mPreview = null;
-        mSelectedDescription = null;
+        mGrid = mCategories = mPages = mBanner = null;
         mSelectedStyleLabel = null;
         getWindow().setDecorFitsSystemWindows(false);
         final View previous = mPageRoot;
@@ -399,11 +426,17 @@ public final class AnimationStudioActivity extends Activity {
         toolbar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(32), dp(25));
         markParams.setMarginStart(dp(12));
-        toolbar.addView(mark(mAccent), markParams);
+        toolbar.addView(mark(accentOn(mSurface)), markParams);
         TextView title = label(mPage == HOME ? R.string.rr_anim_title : TITLES[mPage],
                 21, mText, true);
         title.setPaddingRelative(dp(10), 0, 0, 0);
         toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        if (mPage != HOME) {
+            ImageButton menu = iconButton(android.R.drawable.ic_menu_more,
+                    R.string.rr_anim_options, Color.TRANSPARENT, mText);
+            menu.setOnClickListener(this::showOptions);
+            toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
         root.addView(toolbar);
 
         ScrollView scroll = new ScrollView(this);
@@ -417,8 +450,37 @@ public final class AnimationStudioActivity extends Activity {
                 width > 660 ? dp(660) : -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         container.addView(mBody, bodyParams);
         scroll.addView(container, new ScrollView.LayoutParams(-1, -2));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (mPage == HOME) renderHome(); else renderEditor();
+        if (mPage == HOME) {
+            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+            renderHome();
+        } else {
+            mBanner = vertical();
+            mBanner.setPadding(dp(16), dp(4), dp(16), 0);
+            createPreview();
+            Configuration config = getResources().getConfiguration();
+            // Pin the banner in portrait. Give short windows an independently scrollable
+            // preview alongside the gallery, or one accessible scroll area in split screen.
+            if (width >= 620 && config.screenHeightDp < 680) {
+                LinearLayout panes = new LinearLayout(this);
+                ScrollView left = new ScrollView(this);
+                left.addView(mBanner);
+                panes.addView(left, new LinearLayout.LayoutParams(0, -1, 1));
+                panes.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
+                root.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1));
+            } else {
+                if (config.screenHeightDp < 520 || config.fontScale > 1.5f) {
+                    mBanner.setPadding(0, 0, 0, dp(8));
+                    mBody.addView(mBanner);
+                } else {
+                    LinearLayout.LayoutParams banner = new LinearLayout.LayoutParams(
+                            width > 660 ? dp(660) : -1, -2);
+                    banner.gravity = Gravity.CENTER_HORIZONTAL;
+                    root.addView(mBanner, banner);
+                }
+                root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+            }
+            renderEditor();
+        }
 
         if (mPageContainer == null) {
             mPageContainer = new FrameLayout(this) {
@@ -494,8 +556,8 @@ public final class AnimationStudioActivity extends Activity {
         // Reuse the same accent-driven hero surface and actual RR mark as Remixer.
         LinearLayout hero = vertical();
         hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        hero.setBackgroundResource(R.drawable.remixer_hero_bg);
-        hero.addView(mark(getColor(android.R.color.system_accent1_300)),
+        hero.setBackground(sectionGradient(HOME, .28f, .09f, 26));
+        hero.addView(mark(sectionColor(HOME, .94f, .76f)),
                 new LinearLayout.LayoutParams(dp(56), dp(41)));
         space(hero, 6);
         TextView version = label(R.string.remixer_version, 10, 0xB3FFFFFF, true);
@@ -566,6 +628,12 @@ public final class AnimationStudioActivity extends Activity {
         master.setTextColor(mText);
         master.setTextSize(16);
         master.setMinHeight(dp(48));
+        master.setTrackTintList(new ColorStateList(
+                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]},
+                new int[] {mAccent, mSubtext}));
+        master.setThumbTintList(new ColorStateList(
+                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]},
+                new int[] {mOnAccent, mSurface}));
         master.setChecked(RrAnimationStyle.isEnabled(this, UserHandle.myUserId()));
         enableCard.addView(master, new LinearLayout.LayoutParams(-1, -2));
         enableCard.addView(label(master.isChecked() ? R.string.rr_anim_enabled_summary
@@ -612,6 +680,7 @@ public final class AnimationStudioActivity extends Activity {
         mOut = readStyle(OUT_KEYS[page]);
         mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[page], UserHandle.myUserId());
         mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+        mSheet = sheetFor(selected());
         renderNavigation(true);
     }
 
@@ -623,167 +692,275 @@ public final class AnimationStudioActivity extends Activity {
         return mPage == WINDOW ? WINDOW_STYLES : mPage == TOAST ? TOAST_STYLES : POWER_STYLES;
     }
 
+    private static final int PAGE_SIZE = 6;
+    private int mSheet;
+    private LinearLayout mGrid, mPages, mCategories;
+
+    private int sheetFor(int style) {
+        int[] list = styles();
+        for (int i = 0; i < list.length; i++) {
+            if (list[i] == style) return i / PAGE_SIZE;
+        }
+        return 0;
+    }
+
     private void renderEditor() {
-        mBody.addView(label(SUMMARIES[mPage], 15, mSubtext, false));
+        mCategories = new LinearLayout(this);
+        mBody.addView(mCategories);
         space(mBody, 6);
-        mBody.addView(label(RrAnimationStyle.isEnabled(this, UserHandle.myUserId())
-                ? R.string.rr_anim_auto_save : R.string.rr_anim_auto_save_disabled,
-                13, mSubtext, false));
-        space(mBody, 14);
-        createPreview();
-        space(mBody, 12);
-        mSelectedDescription = label(DESCRIPTIONS[selected()], 14, mSubtext, false);
-        mBody.addView(mSelectedDescription);
-        space(mBody, 12);
+        mGrid = new LinearLayout(this) {
+            private float x, y;
+            private final int slop = android.view.ViewConfiguration.get(getContext())
+                    .getScaledTouchSlop();
 
-        {
-            mBody.addView(label(R.string.rr_anim_preview_direction, 14, mSubtext, true));
-            space(mBody, 6);
-            LinearLayout directions = new LinearLayout(this);
-            directions.setBackground(round(editorSurface(), 28));
-            directions.setPadding(dp(3), dp(3), dp(3), dp(3));
-            Button in = button(R.string.rr_anim_enter, !mExit);
-            Button out = button(R.string.rr_anim_exit, mExit);
-            Button inactive = mExit ? in : out;
-            inactive.setBackground(ripple(Color.TRANSPARENT, 24));
-            inactive.setTextColor(mText);
-            in.setOnClickListener(v -> { if (mExit) { mExit = false; render(); } });
-            out.setOnClickListener(v -> { if (!mExit) { mExit = true; render(); } });
-            directions.addView(in, new LinearLayout.LayoutParams(0, -2, 1));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.setMarginStart(dp(2));
-            directions.addView(out, lp);
-            mBody.addView(directions);
-            space(mBody, 12);
-        }
-
-        LinearLayout selection = card();
-        selection.addView(label(R.string.rr_anim_style, 16, mText, true));
-        RadioGroup group = new RadioGroup(this);
-        group.setOrientation(RadioGroup.VERTICAL);
-        for (int style : styles()) {
-            int id = View.generateViewId();
-            RadioButton choice = radio(NAMES[style], id);
-            group.addView(choice, new RadioGroup.LayoutParams(-1, -2));
-            if (style == selected()) group.check(id);
-            choice.setOnClickListener(v -> {
-                if (mExit) {
-                    mOut = style;
-                } else {
-                    mIn = style;
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        x = event.getX();
+                        y = event.getY();
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = Math.abs(event.getX() - x);
+                        if (dx > slop && dx > Math.abs(event.getY() - y)) {
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                            return true;
+                        }
+                        break;
                 }
-                // Persist both directions so changing Appear cannot accidentally change an
-                // unset legacy Disappear value.
-                if (!saveDirectionStyles()) {
-                    showSaveError();
-                    reloadEditorSettings();
-                    render();
-                    return;
-                }
-                mSelectedDescription.setText(DESCRIPTIONS[style]);
-                if (mSelectedStyleLabel != null) mSelectedStyleLabel.setText(NAMES[style]);
-                playPreview();
-            });
-        }
-        selection.addView(group);
-        mBody.addView(selection);
-        space(mBody, 12);
+                return false;
+            }
 
-        if (mPage == POWER) {
-            LinearLayout actions = card();
-            actions.addView(label(R.string.rr_anim_action_style, 16, mText, true));
-            RadioGroup actionGroup = new RadioGroup(this);
-            actionGroup.setOrientation(RadioGroup.VERTICAL);
-            for (int style : new int[] {RrAnimationStyle.DEFAULT, RrAnimationStyle.ZOOM,
-                    RrAnimationStyle.FADE}) {
-                int id = View.generateViewId();
-                RadioButton radio = radio(style == RrAnimationStyle.ZOOM
-                        ? R.string.rr_anim_scale : NAMES[style], id);
-                actionGroup.addView(radio, new RadioGroup.LayoutParams(-1, -2));
-                if (mAction == style) actionGroup.check(id);
-                radio.setOnClickListener(v -> {
-                    mAction = style;
-                    if (!put(RrAnimationStyle.POWER_ACTION, mAction)) {
-                        showSaveError();
-                        mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+            @Override
+            public boolean onTouchEvent(MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                    float delta = event.getX() - x;
+                    if (Math.abs(delta) > Math.max(2 * slop, dp(32))
+                            && Math.abs(delta) > Math.abs(event.getY() - y)) {
+                        boolean next = (delta < 0) != (getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+                        showSheet(mSheet + (next ? 1 : -1));
                     }
-                    // Rebuild the sample buttons with the new press feedback.
+                }
+                return true;
+            }
+        };
+        mGrid.setOrientation(LinearLayout.VERTICAL);
+        mBody.addView(mGrid);
+        mPages = new LinearLayout(this);
+        mPages.setGravity(Gravity.CENTER);
+        mBody.addView(mPages);
+        showSheet(mSheet);
+
+        LinearLayout directions = new LinearLayout(this);
+        directions.setBackground(round(editorSurface(), 28));
+        directions.setPadding(dp(3), dp(3), dp(3), dp(3));
+        for (boolean exit : new boolean[] {false, true}) {
+            Button tab = button(exit ? R.string.rr_anim_exit : R.string.rr_anim_enter, exit == mExit);
+            tab.setSelected(exit == mExit);
+            if (exit != mExit) {
+                tab.setBackground(ripple(Color.TRANSPARENT, 24));
+                tab.setTextColor(mText);
+                tab.setOnClickListener(v -> {
+                    mExit = exit;
+                    mSheet = sheetFor(selected());
                     render();
                 });
             }
-            actions.addView(actionGroup);
-            mBody.addView(actions);
-            space(mBody, 12);
+            directions.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
         }
+        mBody.addView(directions);
+        space(mBody, 6);
+        TextView hint = label(RrAnimationStyle.isEnabled(this, UserHandle.myUserId())
+                ? R.string.rr_anim_gallery_hint : R.string.rr_anim_auto_save_disabled,
+                13, mSubtext, false);
+        hint.setGravity(Gravity.CENTER);
+        mBody.addView(hint);
+    }
 
-        LinearLayout speedCard = mPage == POWER ? card() : selection;
-        if (mPage != POWER) {
-            space(speedCard, 8);
-            View divider = new View(this);
-            divider.setBackgroundColor(ColorUtils.setAlphaComponent(mSubtext, 45));
-            speedCard.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
-            space(speedCard, 14);
+    private void showSheet(int index) {
+        int[] list = styles();
+        int count = (list.length + PAGE_SIZE - 1) / PAGE_SIZE;
+        mSheet = Math.max(0, Math.min(count - 1, index));
+        int first = mSheet * PAGE_SIZE;
+        int columns = getResources().getConfiguration().screenWidthDp >= 600
+                && getResources().getConfiguration().screenHeightDp >= 600 ? 3 : 2;
+        mCategories.removeAllViews();
+        int[] titles = {R.string.rr_anim_classic, R.string.rr_anim_motion, R.string.rr_anim_rr};
+        int[] starts = {0, 1,
+                sheetFor(RrAnimationStyle.PULSE_COLLAPSE)};
+        int active = mSheet >= starts[2] ? 2 : mSheet >= starts[1] ? 1 : 0;
+        for (int i = 0; i < titles.length; i++) {
+            int target = starts[i];
+            Button chip = button(titles[i], i == active);
+            chip.setTextSize(14);
+            chip.setPadding(dp(3), 0, dp(3), 0);
+            chip.setSelected(i == active);
+            if (i != active) chip.setTextColor(mText);
+            chip.setOnClickListener(v -> showSheet(target));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMarginEnd(dp(6));
+            mCategories.addView(chip, lp);
         }
-        mSpeed = Math.max(minimumSpeed(), mSpeed);
-        TextView speed = label(R.string.rr_anim_speed, 16, mText, true);
-        updateSpeed(speed);
-        speedCard.addView(speed);
-        SeekBar slider = new SeekBar(this);
-        slider.setMax((RrAnimationStyle.MAX_SPEED - minimumSpeed()) / SPEED_STEP);
-        slider.setProgress((mSpeed - minimumSpeed()) / SPEED_STEP);
-        slider.setContentDescription(getString(R.string.rr_anim_speed));
-        slider.setProgressTintList(ColorStateList.valueOf(mAccent));
-        slider.setThumbTintList(ColorStateList.valueOf(mAccent));
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            private boolean mDragging;
-            @Override public void onStartTrackingTouch(SeekBar s) { mDragging = true; }
-            @Override public void onStopTrackingTouch(SeekBar s) {
-                mDragging = false;
-                saveSpeed(speed, s);
-                playPreview();
+        ImageButton search = iconButton(android.R.drawable.ic_menu_search,
+                R.string.rr_anim_search, editorSurface(), mText);
+        search.setOnClickListener(v -> searchStyles());
+        mCategories.addView(search, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        mGrid.removeAllViews();
+        for (int offset = 0; offset < PAGE_SIZE; offset += columns) {
+            LinearLayout row = new LinearLayout(this);
+            row.setBaselineAligned(false);
+            for (int col = 0; col < columns; col++) {
+                int pos = first + offset + col;
+                View cell = pos < list.length ? tile(list[pos]) : new View(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+                if (col > 0) lp.setMarginStart(dp(8));
+                row.addView(cell, lp);
             }
-            @Override public void onProgressChanged(SeekBar s, int value, boolean user) {
-                if (!user) return;
-                mSpeed = minimumSpeed() + value * SPEED_STEP;
-                updateSpeed(speed);
-                // Keyboard/accessibility changes have no touch tracking callbacks.
-                if (!mDragging) saveSpeed(speed, s);
+            row.setMinimumHeight(dp(compact() ? 70 : 82));
+            if (offset != 0) space(mGrid, 8);
+            mGrid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        mPages.removeAllViews();
+        for (int i = 0; i < count; i++) {
+            final int target = i;
+            FrameLayout slot = new FrameLayout(this);
+            slot.setContentDescription(getString(R.string.rr_anim_page, i + 1, count));
+            slot.setSelected(i == mSheet);
+            slot.setFocusable(true);
+            slot.setOnClickListener(v -> showSheet(target));
+            View dot = new View(this);
+            int d = dp(i == mSheet ? 10 : 7);
+            dot.setBackground(round(i == mSheet ? accentOn(mSurface) : ColorUtils.setAlphaComponent(
+                    mSubtext, 125), 6));
+            slot.addView(dot, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+            mPages.addView(slot, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
+    }
+
+    private boolean compact() {
+        return getResources().getConfiguration().screenHeightDp < 790;
+    }
+
+    private View tile(int style) {
+        boolean current = style == selected();
+        LinearLayout tile = vertical();
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(6), dp(6), dp(6), dp(6));
+        int base = sectionColor(mPage, .35f, .085f);
+        int fill = ColorUtils.blendARGB(base, mAccent, current ? .18f : .045f);
+        int ink = accentOn(fill);
+        GradientDrawable bg = round(fill, 18);
+        bg.setStroke(dp(current ? 2 : 1), current ? ink : ColorUtils.setAlphaComponent(ink, 62));
+        tile.setBackground(bg);
+        tile.setForeground(ripple(Color.TRANSPARENT, 18));
+        tile.setFocusable(true);
+        tile.setSelected(current);
+        tile.setContentDescription(getString(NAMES[style]) + ". " + getString(DESCRIPTIONS[style]));
+        tile.setTooltipText(getString(DESCRIPTIONS[style]));
+        tile.setOnClickListener(v -> choose(style));
+        tile.addView(new AnimationThumbnail(this, style, ink),
+                new LinearLayout.LayoutParams(-1, dp(compact() ? 34 : 44)));
+        TextView name = label(NAMES[style], 13, Color.WHITE, true);
+        name.setGravity(Gravity.CENTER);
+        if (current) {
+            android.graphics.drawable.Drawable check = getDrawable(R.drawable.rr_about_ic_check)
+                    .mutate();
+            check.setTint(ink);
+            check.setBounds(0, 0, dp(16), dp(16));
+            name.setCompoundDrawablesRelative(null, null, check, null);
+            name.setCompoundDrawablePadding(dp(3));
+        }
+        tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        return tile;
+    }
+
+    private void choose(int style) {
+        stopPreview();
+        if (mExit) mOut = style;
+        else mIn = style;
+        // Also freeze the legacy exit value before replacing the shared entry setting.
+        if (!saveDirectionStyles()) {
+            showSaveError();
+            reloadEditorSettings();
+        }
+        mSelectedStyleLabel.setText(NAMES[selected()]);
+        mSelectedStyleLabel.setTooltipText(getString(DESCRIPTIONS[selected()]));
+        showSheet(sheetFor(selected()));
+    }
+
+    private void searchStyles() {
+        android.widget.EditText query = new android.widget.EditText(this);
+        query.setSingleLine();
+        query.setHint(R.string.rr_anim_search);
+        query.setTextColor(mText);
+        query.setBackgroundTintList(ColorStateList.valueOf(mAccent));
+        LinearLayout results = vertical();
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(results);
+        LinearLayout box = vertical();
+        box.setPadding(dp(16), dp(12), dp(16), 0);
+        box.addView(query);
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(box)
+                .setNegativeButton(android.R.string.cancel, null).create();
+        Runnable filter = () -> {
+            results.removeAllViews();
+            String term = query.getText().toString().trim().toLowerCase(Locale.ROOT);
+            for (int style : styles()) {
+                if (!getString(NAMES[style]).toLowerCase(Locale.ROOT).contains(term)) continue;
+                Button hit = button(NAMES[style], style == selected());
+                if (style != selected()) hit.setTextColor(mText);
+                hit.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    choose(style);
+                });
+                results.addView(hit);
             }
+            if (results.getChildCount() == 0) {
+                results.addView(label(R.string.rr_anim_no_results, 15, mSubtext, false));
+            }
+            scroll.scrollTo(0, 0);
+        };
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) { filter.run(); }
         });
-        speedCard.addView(slider);
-        speedCard.addView(label(R.string.rr_anim_speed_info, 12, mSubtext, false));
-        if (mPage == POWER) {
-            mBody.addView(speedCard);
-            space(mBody, 12);
-        }
-        space(mBody, 4);
-        Button reset = button(R.string.rr_anim_reset, false);
-        reset.setOnClickListener(v -> {
+        filter.run();
+        dialog.show();
+    }
+
+    private void showOptions(View anchor) {
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
+        if (mPage == POWER) menu.getMenu().add(R.string.rr_anim_action_style)
+                .setOnMenuItemClickListener(item -> {
+                    int[] values = {RrAnimationStyle.DEFAULT, RrAnimationStyle.ZOOM,
+                            RrAnimationStyle.FADE};
+                    String[] labels = {getString(R.string.rr_anim_default),
+                            getString(R.string.rr_anim_scale), getString(R.string.rr_anim_fade)};
+                    int checked = mAction == values[1] ? 1 : mAction == values[2] ? 2 : 0;
+                    new AlertDialog.Builder(this).setTitle(R.string.rr_anim_action_style)
+                            .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                                if (!put(RrAnimationStyle.POWER_ACTION, values[which])) showSaveError();
+                                mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+                                dialog.dismiss();
+                                render();
+                            }).setNegativeButton(android.R.string.cancel, null).show();
+                    return true;
+                });
+        menu.getMenu().add(R.string.rr_anim_reset).setOnMenuItemClickListener(item -> {
             boolean ok = put(IN_KEYS[mPage], RrAnimationStyle.DEFAULT);
             ok &= put(OUT_KEYS[mPage], RrAnimationStyle.DEFAULT);
             ok &= put(SPEED_KEYS[mPage], RrAnimationStyle.DEFAULT_SPEED);
-            if (mPage == POWER) {
-                ok &= put(RrAnimationStyle.POWER_ACTION, RrAnimationStyle.DEFAULT);
-            }
+            if (mPage == POWER) ok &= put(RrAnimationStyle.POWER_ACTION, RrAnimationStyle.DEFAULT);
             if (!ok) showSaveError();
             reloadEditorSettings();
+            mSheet = sheetFor(selected());
             render();
+            return true;
         });
-        mBody.addView(reset);
-    }
-
-    private RadioButton radio(int title, int id) {
-        RadioButton radio = new RadioButton(this);
-        radio.setId(id);
-        radio.setText(title);
-        radio.setTextColor(mText);
-        radio.setTextSize(16);
-        radio.setButtonTintList(new ColorStateList(
-                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]},
-                new int[] {mAccent, mSubtext}));
-        radio.setMinHeight(dp(48));
-        radio.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
-        return radio;
+        menu.show();
     }
 
     private int minimumSpeed() {
@@ -800,12 +977,12 @@ public final class AnimationStudioActivity extends Activity {
         LinearLayout previewCard = vertical();
         previewCard.setBackground(sectionGradient(mPage, 0.19f, 0.08f, 26));
         previewCard.setPadding(dp(10), dp(10), dp(10), dp(8));
-        mBody.addView(previewCard, new LinearLayout.LayoutParams(-1, -2));
+        mBanner.addView(previewCard, new LinearLayout.LayoutParams(-1, -2));
 
         FrameLayout stage = new FrameLayout(this);
         stage.setBackground(round(sectionColor(mPage, 0.62f, 0.11f), 19));
         stage.setClipToOutline(true);
-        stage.setMinimumHeight(dp(184));
+        stage.setMinimumHeight(dp(compact() ? 88 : 122));
         previewCard.addView(stage, new LinearLayout.LayoutParams(-1, -2));
         if (mPage == WINDOW) {
             // Use the same layered window illustration as the hub. The established
@@ -813,7 +990,7 @@ public final class AnimationStudioActivity extends Activity {
             HubPreviewView window = previewArt(WINDOW);
             window.setBackdrop(false);
             window.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            stage.addView(window, new FrameLayout.LayoutParams(-1, dp(166), Gravity.CENTER));
+            stage.addView(window, new FrameLayout.LayoutParams(-1, dp(compact() ? 88 : 122), Gravity.CENTER));
             mPreview = window;
         } else if (mPage == TOAST) {
             TextView toast = label(R.string.rr_anim_preview_toast, 14, Color.WHITE, true);
@@ -883,10 +1060,44 @@ public final class AnimationStudioActivity extends Activity {
         mSelectedStyleLabel = label(NAMES[selected()], 15, Color.WHITE, true);
         footer.addView(mSelectedStyleLabel, new LinearLayout.LayoutParams(0, -2, 1));
         ImageButton play = iconButton(R.drawable.rr_anim_ic_play, R.string.rr_anim_play,
-                sectionColor(mPage, 0.70f, 0.30f), Color.WHITE);
+                mAccent, mOnAccent);
         footer.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
         play.setOnClickListener(v -> playPreview());
+        mSelectedStyleLabel.setTooltipText(getString(DESCRIPTIONS[selected()]));
         previewCard.addView(footer);
+        LinearLayout speedCard = new LinearLayout(this);
+        speedCard.setGravity(Gravity.CENTER_VERTICAL);
+        speedCard.setPaddingRelative(dp(6), 0, 0, 0);
+        mSpeed = Math.max(minimumSpeed(), mSpeed);
+        TextView speed = label(R.string.rr_anim_speed, 14, Color.WHITE, true);
+        updateSpeed(speed);
+        speedCard.addView(speed, new LinearLayout.LayoutParams(-2, -2));
+        SeekBar slider = new SeekBar(this);
+        slider.setMax((RrAnimationStyle.MAX_SPEED - minimumSpeed()) / SPEED_STEP);
+        slider.setProgress((mSpeed - minimumSpeed()) / SPEED_STEP);
+        slider.setContentDescription(getString(R.string.rr_anim_speed));
+        int sliderColor = accentOn(sectionColor(mPage, .68f, .19f));
+        slider.setProgressTintList(ColorStateList.valueOf(sliderColor));
+        slider.setThumbTintList(ColorStateList.valueOf(sliderColor));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            private boolean mDragging;
+            @Override public void onStartTrackingTouch(SeekBar s) { stopPreview(); mDragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                mDragging = false;
+                saveSpeed(speed, s);
+            }
+            @Override public void onProgressChanged(SeekBar s, int value, boolean user) {
+                if (!user) return;
+                if (!mDragging) stopPreview();
+                mSpeed = minimumSpeed() + value * SPEED_STEP;
+                updateSpeed(speed);
+                // Keyboard/accessibility changes have no touch tracking callbacks.
+                if (!mDragging) saveSpeed(speed, s);
+            }
+        });
+        slider.setProgressBackgroundTintList(ColorStateList.valueOf(0x66FFFFFF));
+        speedCard.addView(slider, new LinearLayout.LayoutParams(0, dp(48), 1));
+        previewCard.addView(speedCard);
     }
 
     private void stopPreview() {
@@ -999,9 +1210,7 @@ public final class AnimationStudioActivity extends Activity {
     }
 
     private boolean saveDirectionStyles() {
-        boolean ok = put(OUT_KEYS[mPage], mOut);
-        ok &= put(IN_KEYS[mPage], mIn);
-        return ok;
+        return put(OUT_KEYS[mPage], mOut) && put(IN_KEYS[mPage], mIn);
     }
 
     private void saveSpeed(TextView label, SeekBar slider) {

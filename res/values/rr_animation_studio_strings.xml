@@ -92,4 +92,12 @@
     <string name="rr_anim_rr_overdrive_desc">The page rushes forward with colored trails and zooms away on exit.</string>
     <string name="rr_anim_singularity">Singularity</string>
     <string name="rr_anim_singularity_desc">A glowing orbit opens into the page and draws it back in on exit.</string>
+    <string name="rr_anim_gallery_hint">Tap a style to apply. Press play to preview.</string>
+    <string name="rr_anim_options">Animation options</string>
+    <string name="rr_anim_page">Page %1$d of %2$d</string>
+    <string name="rr_anim_classic">Classic</string>
+    <string name="rr_anim_motion">Motion</string>
+    <string name="rr_anim_rr">RR</string>
+    <string name="rr_anim_search">Search animations</string>
+    <string name="rr_anim_no_results">No matching animations</string>
 </resources>
