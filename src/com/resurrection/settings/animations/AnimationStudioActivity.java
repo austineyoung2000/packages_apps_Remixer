@@ -159,6 +159,7 @@ public final class AnimationStudioActivity extends Activity {
             mSpeed = state.getInt("speed", 100);
             mAction = state.getInt("action");
             mSheet = state.getInt("sheet", 0);
+            mWindowAnchor = state.getInt("anchor", selected());
         }
         render();
     }
@@ -173,6 +174,7 @@ public final class AnimationStudioActivity extends Activity {
         state.putInt("speed", mSpeed);
         state.putInt("action", mAction);
         state.putInt("sheet", mSheet);
+        state.putInt("anchor", mWindowAnchor);
     }
 
     @Override
@@ -444,10 +446,10 @@ public final class AnimationStudioActivity extends Activity {
         scroll.setClipToPadding(false);
         FrameLayout container = new FrameLayout(this);
         mBody = vertical();
-        mBody.setPadding(dp(16), dp(8), dp(16), dp(24));
+        mBody.setPadding(dp(16), dp(8), dp(16), mPage == WINDOW ? dp(8) : dp(24));
         int width = getResources().getConfiguration().screenWidthDp;
         FrameLayout.LayoutParams bodyParams = new FrameLayout.LayoutParams(
-                width > 660 ? dp(660) : -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                width > 660 && mPage != WINDOW ? dp(660) : -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         container.addView(mBody, bodyParams);
         scroll.addView(container, new ScrollView.LayoutParams(-1, -2));
         if (mPage == HOME) {
@@ -480,6 +482,17 @@ public final class AnimationStudioActivity extends Activity {
                 root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
             }
             renderEditor();
+            if (mPage == WINDOW) {
+                LinearLayout grid = mGrid;
+                Runnable fit = () -> fitWindowGallery(scroll, grid);
+                View.OnLayoutChangeListener resize = (v, l, t, r, b, ol, ot, or, ob) -> {
+                    grid.removeCallbacks(fit);
+                    grid.post(fit);
+                };
+                scroll.addOnLayoutChangeListener(resize);
+                mBody.addOnLayoutChangeListener(resize);
+                grid.addOnLayoutChangeListener(resize);
+            }
         }
 
         if (mPageContainer == null) {
@@ -680,6 +693,7 @@ public final class AnimationStudioActivity extends Activity {
         mOut = readStyle(OUT_KEYS[page]);
         mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[page], UserHandle.myUserId());
         mAction = readStyle(RrAnimationStyle.POWER_ACTION);
+        if (page == WINDOW) mWindowAnchor = selected();
         mSheet = sheetFor(selected());
         renderNavigation(true);
     }
@@ -696,10 +710,209 @@ public final class AnimationStudioActivity extends Activity {
     private int mSheet;
     private LinearLayout mGrid, mPages, mCategories;
 
+    // Only the Window editor uses illustrated assets and a measured page size.
+    private static final int[] WINDOW_ART = {
+            R.drawable.rr_anim_default_art,
+            R.drawable.rr_anim_rotation_art,
+            R.drawable.rr_anim_flip_art,
+            R.drawable.rr_anim_zoom_art,
+            R.drawable.rr_anim_slide_art,
+            R.drawable.rr_anim_fade_art,
+            R.drawable.rr_anim_bounce_art,
+            R.drawable.rr_anim_pixel_dissolve_art,
+            R.drawable.rr_anim_fracture_art,
+            R.drawable.rr_anim_liquid_peel_art,
+            R.drawable.rr_anim_gravity_well_art,
+            R.drawable.rr_anim_prism_shift_art,
+            R.drawable.rr_anim_domino_art,
+            R.drawable.rr_anim_ink_bleed_art,
+            R.drawable.rr_anim_time_echo_art,
+            R.drawable.rr_anim_pulse_collapse_art,
+            R.drawable.rr_anim_rift_art,
+            R.drawable.rr_anim_shockwave_art,
+            R.drawable.rr_anim_phoenix_art,
+            R.drawable.rr_anim_resurrection_art,
+            R.drawable.rr_anim_eclipse_art,
+            R.drawable.rr_anim_neural_surge_art,
+            R.drawable.rr_anim_flatline_art,
+            R.drawable.rr_anim_quantum_stitch_art,
+            R.drawable.rr_anim_rr_overdrive_art,
+            R.drawable.rr_anim_singularity_art,
+    };
+    private final android.util.LruCache<Integer, Bitmap> mWindowBitmaps =
+            new android.util.LruCache<Integer, Bitmap>(6 * 1024 * 1024) {
+                @Override protected int sizeOf(Integer id, Bitmap bitmap) {
+                    return bitmap.getAllocationByteCount();
+                }
+            };
+
+    private Bitmap windowBitmap(int style) {
+        int id = WINDOW_ART[style];
+        Bitmap bitmap = mWindowBitmaps.get(id);
+        if (bitmap == null) {
+            bitmap = android.graphics.BitmapFactory.decodeResource(getResources(), id);
+            if (bitmap != null) mWindowBitmaps.put(id, bitmap);
+        }
+        return bitmap;
+    }
+
+    private int mWindowColumns = 2, mWindowRows = 3, mWindowHeight;
+    private int mWindowAnchor;
+    private android.graphics.ColorMatrixColorFilter mArtFilter;
+
+    private int pageSize() {
+        return mPage == WINDOW ? mWindowColumns * mWindowRows : PAGE_SIZE;
+    }
+
+    // The violet masters encode deep shadows in green, luminous detail in blue.
+    // Remap the difference into the preset hue, keeping white highlights neutral.
+    private void prepareArtwork() {
+        int tint = Color.HSVToColor(new float[] {mAccentHue, mAccentSaturation, 1f});
+        float[] matrix = new float[20];
+        for (int channel = 0; channel < 3; channel++) {
+            float weight = ((tint >> (16 - channel * 8)) & 255) / 255f;
+            matrix[channel * 5 + 1] = 1f - weight;
+            matrix[channel * 5 + 2] = weight;
+        }
+        matrix[18] = 1f;
+        mArtFilter = new android.graphics.ColorMatrixColorFilter(matrix);
+    }
+
+    // Also handle a preset change in another visible pane without polling.
+    private void observeWindowAccent(View window) {
+        android.database.ContentObserver observer = new android.database.ContentObserver(
+                new android.os.Handler(getMainLooper())) {
+            @Override public void onChange(boolean selfChange) {
+                if (mPage == WINDOW && mPreview == window
+                        && mSeed != RrAnimationStyle.signatureAccent(AnimationStudioActivity.this)) {
+                    updateAccent();
+                    render();
+                }
+            }
+        };
+        window.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {
+                getContentResolver().registerContentObserver(Settings.Secure.getUriFor(
+                        Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES), false, observer);
+            }
+            @Override public void onViewDetachedFromWindow(View v) {
+                getContentResolver().unregisterContentObserver(observer);
+            }
+        });
+    }
+
+    private ImageView artwork(int style) {
+        ImageView image = new ImageView(this);
+        image.setImageBitmap(windowBitmap(style));
+        image.setColorFilter(mArtFilter);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return image;
+    }
+
+    private View windowTile(int style) {
+        boolean current = style == selected();
+        FrameLayout tile = new FrameLayout(this);
+        int base = sectionColor(WINDOW, .68f, .042f);
+        int ink = accentOn(base);
+        tile.setBackground(round(base, 16));
+        tile.setClipToOutline(true);
+        GradientDrawable edge = round(Color.TRANSPARENT, 16);
+        edge.setStroke(dp(current ? 2 : 1), current ? ink : ColorUtils.setAlphaComponent(ink, 72));
+        tile.setForeground(new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF),
+                edge, round(Color.WHITE, 16)));
+        tile.setFocusable(true);
+        tile.setSelected(current);
+        tile.setContentDescription(getString(NAMES[style]) + ". " + getString(DESCRIPTIONS[style]));
+        tile.setTooltipText(getString(DESCRIPTIONS[style]));
+        tile.setOnClickListener(v -> choose(style));
+
+        ImageView art = artwork(style);
+        FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, -1);
+        bounds.bottomMargin = dp(17);
+        tile.addView(art, bounds);
+        TextView name = label(NAMES[style], 13, Color.WHITE, true);
+        name.setPaddingRelative(dp(10), dp(9), dp(8), dp(6));
+        name.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {Color.TRANSPARENT, ColorUtils.setAlphaComponent(base, 240), base}));
+        tile.addView(name, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (current) {
+            ImageView check = new ImageView(this);
+            check.setImageResource(R.drawable.rr_about_ic_check);
+            check.setBackground(round(ink, 12));
+            check.setColorFilter(ColorUtils.calculateContrast(Color.BLACK, ink) >= 3
+                    ? Color.BLACK : Color.WHITE);
+            check.setPadding(dp(3), dp(3), dp(3), dp(3));
+            FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(dp(20), dp(20),
+                    Gravity.TOP | Gravity.END);
+            badge.setMarginEnd(dp(6));
+            badge.topMargin = dp(6);
+            tile.addView(check, badge);
+        }
+        return tile;
+    }
+
+    private View windowTab(int title, boolean active, boolean banner, View.OnClickListener click) {
+        int ink = banner ? accentOn(sectionColor(WINDOW, .68f, .15f)) : accentOn(mSurface);
+        FrameLayout tab = new FrameLayout(this);
+        tab.setBackground(ripple(Color.TRANSPARENT, 12));
+        tab.setFocusable(true);
+        tab.setSelected(active);
+        tab.setOnClickListener(click);
+        tab.setMinimumHeight(dp(48));
+        TextView text = label(title, 14, active ? ink : (banner ? Color.WHITE : mText), active);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(0, dp(6), 0, dp(6));
+        tab.addView(text, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        if (active) {
+            View line = new View(this);
+            line.setBackground(round(ink, 2));
+            tab.addView(line, new FrameLayout.LayoutParams(dp(42), dp(3),
+                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        }
+        return tab;
+    }
+
+    private void addWindowDirections(LinearLayout card) {
+        LinearLayout tabs = new LinearLayout(this);
+        for (boolean exit : new boolean[] {false, true}) {
+            tabs.addView(windowTab(exit ? R.string.rr_anim_exit : R.string.rr_anim_enter,
+                    exit == mExit, true, v -> {
+                        if (mExit == exit) return;
+                        mExit = exit;
+                        mWindowAnchor = selected();
+                        mSheet = sheetFor(selected());
+                        render();
+                    }), new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        card.addView(tabs);
+    }
+
+    private void fitWindowGallery(ScrollView viewport, LinearLayout grid) {
+        if (mPage != WINDOW || grid != mGrid || grid.getWidth() <= 0
+                || viewport.getHeight() <= 0) return;
+        // Exclude measured controls, hint and any inline banner. A pinned banner
+        // has already been subtracted from the scroll viewport by its parent.
+        int available = viewport.getHeight() - (mBody.getHeight() - grid.getHeight());
+        int gap = dp(8);
+        float font = Math.max(1f, getResources().getConfiguration().fontScale);
+        int cols = Math.max(1, (grid.getWidth() + gap) / (dp(140 * font) + gap));
+        int width = (grid.getWidth() + gap) / cols - gap;
+        int minHeight = Math.max(dp(74 + 16 * font), Math.round(width * .46f));
+        int rows = Math.max(1, (available + gap) / (minHeight + gap));
+        rows = Math.min(rows, (WINDOW_STYLES.length + cols - 1) / cols);
+        int height = Math.max(minHeight, available);
+        if (cols == mWindowColumns && rows == mWindowRows && height == mWindowHeight) return;
+        mWindowColumns = cols;
+        mWindowRows = rows;
+        mWindowHeight = height;
+        showSheet(mWindowAnchor / pageSize());
+    }
+
     private int sheetFor(int style) {
         int[] list = styles();
         for (int i = 0; i < list.length; i++) {
-            if (list[i] == style) return i / PAGE_SIZE;
+            if (list[i] == style) return i / pageSize();
         }
         return 0;
     }
@@ -749,8 +962,18 @@ public final class AnimationStudioActivity extends Activity {
         mPages = new LinearLayout(this);
         mPages.setGravity(Gravity.CENTER);
         mBody.addView(mPages);
-        showSheet(mSheet);
+        showSheet(mPage == WINDOW ? mWindowAnchor / pageSize() : mSheet);
+        if (mPage != WINDOW) addDirections();
 
+        space(mBody, 6);
+        TextView hint = label(RrAnimationStyle.isEnabled(this, UserHandle.myUserId())
+                ? R.string.rr_anim_gallery_hint : R.string.rr_anim_auto_save_disabled,
+                13, mSubtext, false);
+        hint.setGravity(Gravity.CENTER);
+        mBody.addView(hint);
+    }
+
+    private void addDirections() {
         LinearLayout directions = new LinearLayout(this);
         directions.setBackground(round(editorSurface(), 28));
         directions.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -769,28 +992,36 @@ public final class AnimationStudioActivity extends Activity {
             directions.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
         }
         mBody.addView(directions);
-        space(mBody, 6);
-        TextView hint = label(RrAnimationStyle.isEnabled(this, UserHandle.myUserId())
-                ? R.string.rr_anim_gallery_hint : R.string.rr_anim_auto_save_disabled,
-                13, mSubtext, false);
-        hint.setGravity(Gravity.CENTER);
-        mBody.addView(hint);
     }
 
     private void showSheet(int index) {
         int[] list = styles();
-        int count = (list.length + PAGE_SIZE - 1) / PAGE_SIZE;
+        int size = pageSize();
+        int count = (list.length + size - 1) / size;
         mSheet = Math.max(0, Math.min(count - 1, index));
-        int first = mSheet * PAGE_SIZE;
+        int first = mSheet * size;
+        if (mPage == WINDOW && mWindowAnchor / size != mSheet) mWindowAnchor = first;
         int columns = getResources().getConfiguration().screenWidthDp >= 600
                 && getResources().getConfiguration().screenHeightDp >= 600 ? 3 : 2;
+        if (mPage == WINDOW) columns = mWindowColumns;
         mCategories.removeAllViews();
         int[] titles = {R.string.rr_anim_classic, R.string.rr_anim_motion, R.string.rr_anim_rr};
-        int[] starts = {0, 1,
+        int[] starts = {0, mPage == WINDOW ? sheetFor(RrAnimationStyle.PIXEL_DISSOLVE) : 1,
                 sheetFor(RrAnimationStyle.PULSE_COLLAPSE)};
         int active = mSheet >= starts[2] ? 2 : mSheet >= starts[1] ? 1 : 0;
         for (int i = 0; i < titles.length; i++) {
             int target = starts[i];
+            if (mPage == WINDOW) {
+                int anchor = new int[] {0, RrAnimationStyle.PIXEL_DISSOLVE,
+                        RrAnimationStyle.PULSE_COLLAPSE}[i];
+                int section = mWindowAnchor >= RrAnimationStyle.PULSE_COLLAPSE ? 2
+                        : mWindowAnchor >= RrAnimationStyle.PIXEL_DISSOLVE ? 1 : 0;
+                mCategories.addView(windowTab(titles[i], i == section, false, v -> {
+                    mWindowAnchor = anchor;
+                    showSheet(sheetFor(anchor));
+                }), new LinearLayout.LayoutParams(0, -2, 1));
+                continue;
+            }
             Button chip = button(titles[i], i == active);
             chip.setTextSize(14);
             chip.setPadding(dp(3), 0, dp(3), 0);
@@ -802,12 +1033,12 @@ public final class AnimationStudioActivity extends Activity {
             mCategories.addView(chip, lp);
         }
         ImageButton search = iconButton(android.R.drawable.ic_menu_search,
-                R.string.rr_anim_search, editorSurface(), mText);
+                R.string.rr_anim_search, mPage == WINDOW ? Color.TRANSPARENT : editorSurface(), mText);
         search.setOnClickListener(v -> searchStyles());
         mCategories.addView(search, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         mGrid.removeAllViews();
-        for (int offset = 0; offset < PAGE_SIZE; offset += columns) {
+        for (int offset = 0; offset < size; offset += columns) {
             LinearLayout row = new LinearLayout(this);
             row.setBaselineAligned(false);
             for (int col = 0; col < columns; col++) {
@@ -819,7 +1050,13 @@ public final class AnimationStudioActivity extends Activity {
             }
             row.setMinimumHeight(dp(compact() ? 70 : 82));
             if (offset != 0) space(mGrid, 8);
-            mGrid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            int h = -2;
+            if (mPage == WINDOW && mWindowHeight > 0) {
+                int usable = mWindowHeight - dp(8) * (mWindowRows - 1);
+                int n = offset / columns;
+                h = usable * (n + 1) / mWindowRows - usable * n / mWindowRows;
+            }
+            mGrid.addView(row, new LinearLayout.LayoutParams(-1, h));
         }
         mPages.removeAllViews();
         for (int i = 0; i < count; i++) {
@@ -834,7 +1071,12 @@ public final class AnimationStudioActivity extends Activity {
             dot.setBackground(round(i == mSheet ? accentOn(mSurface) : ColorUtils.setAlphaComponent(
                     mSubtext, 125), 6));
             slot.addView(dot, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
-            mPages.addView(slot, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            if (mPage == WINDOW && count > 7 && Math.abs(i - mSheet) > 2
+                    && i != 0 && i != count - 1) continue;
+            mPages.addView(slot, mPage == WINDOW
+                    ? new LinearLayout.LayoutParams(Math.min(dp(48), Math.max(dp(24),
+                            mGrid.getWidth() / Math.min(7, count))), dp(48))
+                    : new LinearLayout.LayoutParams(dp(48), dp(48)));
         }
     }
 
@@ -843,6 +1085,7 @@ public final class AnimationStudioActivity extends Activity {
     }
 
     private View tile(int style) {
+        if (mPage == WINDOW) return windowTile(style);
         boolean current = style == selected();
         LinearLayout tile = vertical();
         tile.setGravity(Gravity.CENTER);
@@ -886,6 +1129,10 @@ public final class AnimationStudioActivity extends Activity {
         }
         mSelectedStyleLabel.setText(NAMES[selected()]);
         mSelectedStyleLabel.setTooltipText(getString(DESCRIPTIONS[selected()]));
+        if (mPage == WINDOW) {
+            mWindowAnchor = selected();
+            ((ImageView) mPreview).setImageBitmap(windowBitmap(selected()));
+        }
         showSheet(sheetFor(selected()));
     }
 
@@ -956,6 +1203,7 @@ public final class AnimationStudioActivity extends Activity {
             if (mPage == POWER) ok &= put(RrAnimationStyle.POWER_ACTION, RrAnimationStyle.DEFAULT);
             if (!ok) showSaveError();
             reloadEditorSettings();
+            if (mPage == WINDOW) mWindowAnchor = selected();
             mSheet = sheetFor(selected());
             render();
             return true;
@@ -985,12 +1233,17 @@ public final class AnimationStudioActivity extends Activity {
         stage.setMinimumHeight(dp(compact() ? 88 : 122));
         previewCard.addView(stage, new LinearLayout.LayoutParams(-1, -2));
         if (mPage == WINDOW) {
-            // Use the same layered window illustration as the hub. The established
-            // preview animator still transforms mPreview, just with new artwork.
-            HubPreviewView window = previewArt(WINDOW);
-            window.setBackdrop(false);
-            window.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            stage.addView(window, new FrameLayout.LayoutParams(-1, dp(compact() ? 88 : 122), Gravity.CENTER));
+            prepareArtwork();
+            ImageView window = artwork(selected());
+            window.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            observeWindowAccent(window);
+            int height = getResources().getConfiguration().screenHeightDp;
+            int previewHeight = Math.max(116, Math.min(220, Math.round(height * .20f)));
+            // On narrow panes crop only the outer glow, keeping the panel visible.
+            int width = getResources().getConfiguration().screenWidthDp;
+            int pane = width >= 620 && height < 680 ? width / 2 : width;
+            previewHeight = Math.min(previewHeight, Math.max(110, (pane - 52) * 3 / 5));
+            stage.addView(window, new FrameLayout.LayoutParams(-1, dp(previewHeight), Gravity.CENTER));
             mPreview = window;
         } else if (mPage == TOAST) {
             TextView toast = label(R.string.rr_anim_preview_toast, 14, Color.WHITE, true);
@@ -1098,6 +1351,7 @@ public final class AnimationStudioActivity extends Activity {
         slider.setProgressBackgroundTintList(ColorStateList.valueOf(0x66FFFFFF));
         speedCard.addView(slider, new LinearLayout.LayoutParams(0, dp(48), 1));
         previewCard.addView(speedCard);
+        if (mPage == WINDOW) addWindowDirections(previewCard);
     }
 
     private void stopPreview() {
@@ -1116,6 +1370,9 @@ public final class AnimationStudioActivity extends Activity {
         final View preview = mPreview;
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         final int style = selected();
+        // The still illustrates the effect. Animate a clean panel to avoid
+        // applying the same distortion twice during playback.
+        if (mPage == WINDOW) ((ImageView) preview).setImageBitmap(windowBitmap(0));
         long base = mPage == WINDOW ? RrAnimationStyle.WINDOW_DURATION_MS
                 : mPage == TOAST ? (mExit ? 120 : 160) : (mExit ? 220 : 300);
         final boolean enter = !mExit && !(mPage == WINDOW
@@ -1140,6 +1397,9 @@ public final class AnimationStudioActivity extends Activity {
             @Override public void onAnimationEnd(Animator a) {
                 if (mRunningPreview == a) {
                     mRunningPreview = null;
+                    if (preview instanceof ImageView && preview == mPreview && mPage == WINDOW) {
+                        ((ImageView) preview).setImageBitmap(windowBitmap(selected()));
+                    }
                     // Restore the sample so an exit effect never leaves an empty preview.
                     RrAnimationStyle.applyViewProgress(preview, RrAnimationStyle.FADE,
                             1f, true, 0);
