@@ -25,6 +25,8 @@
     <string name="rr_anim_scale">Scale</string>
     <string name="rr_anim_slide">Slide</string>
     <string name="rr_anim_fade">Fade</string>
+    <string name="rr_anim_pulse_collapse">Pulse Collapse</string>
+    <string name="rr_anim_pulse_collapse_desc">A glowing heartbeat splits open to reveal the screen and folds back into a pulse on exit.</string>
     <string name="rr_anim_time_echo">Time Echo</string>
     <string name="rr_anim_time_echo_desc">Three translucent copies trail into a point of light in your system accent. Fades if unavailable.</string>
     <string name="rr_anim_ink_bleed">Ink Bleed</string>
@@ -56,7 +58,7 @@
     <string name="rr_anim_action_style">Action button feedback</string>
     <string name="rr_anim_speed">Speed</string>
     <string name="rr_anim_speed_value">Speed · %1$s×</string>
-    <string name="rr_anim_speed_info">0.5× is slower; 1.5× is faster. Custom styles only. System animation scales are still respected.</string>
+    <string name="rr_anim_speed_info">Choose 0.25× for quarter speed or 1.5× for faster playback. Only custom styles use this speed. System animation scales still apply.</string>
     <string name="rr_anim_back">Back</string>
     <string name="rr_anim_play">Play preview</string>
     <string name="rr_anim_preview_window">App window</string>

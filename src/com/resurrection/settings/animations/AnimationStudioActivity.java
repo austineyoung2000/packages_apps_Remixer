@@ -66,7 +66,8 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_fade, R.string.rr_anim_bounce, R.string.rr_anim_pixel_dissolve,
             R.string.rr_anim_fracture, R.string.rr_anim_liquid_peel,
             R.string.rr_anim_gravity_well, R.string.rr_anim_prism_shift, R.string.rr_anim_domino,
-            R.string.rr_anim_ink_bleed, R.string.rr_anim_time_echo};
+            R.string.rr_anim_ink_bleed, R.string.rr_anim_time_echo,
+            R.string.rr_anim_pulse_collapse};
     private static final int[] DESCRIPTIONS = {R.string.rr_anim_default_desc,
             R.string.rr_anim_rotation_desc, R.string.rr_anim_flip_desc,
             R.string.rr_anim_zoom_desc, R.string.rr_anim_slide_desc, R.string.rr_anim_fade_desc,
@@ -74,7 +75,7 @@ public final class AnimationStudioActivity extends Activity {
             R.string.rr_anim_fracture_desc, R.string.rr_anim_liquid_peel_desc,
             R.string.rr_anim_gravity_well_desc, R.string.rr_anim_prism_shift_desc,
             R.string.rr_anim_domino_desc, R.string.rr_anim_ink_bleed_desc,
-            R.string.rr_anim_time_echo_desc};
+            R.string.rr_anim_time_echo_desc, R.string.rr_anim_pulse_collapse_desc};
     private static final String[] IN_KEYS = {RrAnimationStyle.WINDOW, RrAnimationStyle.TOAST_IN,
             RrAnimationStyle.POWER_IN};
     private static final String[] OUT_KEYS = {RrAnimationStyle.WINDOW_EXIT, RrAnimationStyle.TOAST_OUT,
@@ -85,17 +86,19 @@ public final class AnimationStudioActivity extends Activity {
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL, RrAnimationStyle.PRISM_SHIFT,
             RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
     private static final int[] TOAST_STYLES = {0, 5, 4, 3, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
             RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
     private static final int[] POWER_STYLES = {0, 5, 3, 4, 1, 6,
             RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
             RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
             RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO, RrAnimationStyle.INK_BLEED,
-            RrAnimationStyle.TIME_ECHO};
+            RrAnimationStyle.TIME_ECHO, RrAnimationStyle.PULSE_COLLAPSE};
+
+    private static final int SPEED_STEP = 5;
 
     private int mPage = HOME;
     private boolean mExit;
@@ -697,8 +700,8 @@ public final class AnimationStudioActivity extends Activity {
         updateSpeed(speed);
         speedCard.addView(speed);
         SeekBar slider = new SeekBar(this);
-        slider.setMax(10);
-        slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / 10);
+        slider.setMax((RrAnimationStyle.MAX_SPEED - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
+        slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
         slider.setContentDescription(getString(R.string.rr_anim_speed));
         slider.setProgressTintList(ColorStateList.valueOf(mAccent));
         slider.setThumbTintList(ColorStateList.valueOf(mAccent));
@@ -712,7 +715,7 @@ public final class AnimationStudioActivity extends Activity {
             }
             @Override public void onProgressChanged(SeekBar s, int value, boolean user) {
                 if (!user) return;
-                mSpeed = RrAnimationStyle.MIN_SPEED + value * 10;
+                mSpeed = RrAnimationStyle.MIN_SPEED + value * SPEED_STEP;
                 updateSpeed(speed);
                 // Keyboard/accessibility changes have no touch tracking callbacks.
                 if (!mDragging) saveSpeed(speed, s);
@@ -756,7 +759,8 @@ public final class AnimationStudioActivity extends Activity {
 
     private void updateSpeed(TextView text) {
         text.setText(getString(R.string.rr_anim_speed_value,
-                String.format(Locale.getDefault(), "%.1f", mSpeed / 100f)));
+                String.format(Locale.getDefault(), mSpeed % 10 == 0 ? "%.1f" : "%.2f",
+                        mSpeed / 100f)));
     }
 
     private void createPreview() {
@@ -972,7 +976,7 @@ public final class AnimationStudioActivity extends Activity {
             showSaveError();
             mSpeed = RrAnimationStyle.speed(this, SPEED_KEYS[mPage], UserHandle.myUserId());
             updateSpeed(label);
-            slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / 10);
+            slider.setProgress((mSpeed - RrAnimationStyle.MIN_SPEED) / SPEED_STEP);
         }
     }
 
