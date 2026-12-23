@@ -108,4 +108,22 @@
     <string name="rr_anim_kangbow_desc">The window rides a ribbon of your accent color and follows the curve back on exit.</string>
     <string name="rr_anim_unicorn_dust">Unicorn Dust</string>
     <string name="rr_anim_unicorn_dust_desc">Glowing pixels form the window and scatter into a unicorn silhouette on exit.</string>
+    <string name="rr_anim_aokp">AOKP</string>
+    <string name="rr_anim_slim">Slim</string>
+    <string name="rr_anim_unicorn_gate">Unicorn Gate</string>
+    <string name="rr_anim_unicorn_gate_desc">Two unicorns guide the halves together and draw them apart on exit.</string>
+    <string name="rr_anim_mane_wave">Mane Wave</string>
+    <string name="rr_anim_mane_wave_desc">A flowing mane reveals the window and sweeps it away on exit.</string>
+    <string name="rr_anim_stardust_spiral">Stardust Spiral</string>
+    <string name="rr_anim_stardust_spiral_desc">A spiral of stars opens from the center and curls back in on exit.</string>
+    <string name="rr_anim_kang_crown">Kang Crown</string>
+    <string name="rr_anim_kang_crown_desc">A crowned window drops into place and springs upward on exit.</string>
+    <string name="rr_anim_slim_pie">Slim Pie</string>
+    <string name="rr_anim_slim_pie_desc">A segmented arc sweeps the window open and reverses on exit.</string>
+    <string name="rr_anim_sidebar_stack">Sidebar Stack</string>
+    <string name="rr_anim_sidebar_stack_desc">The window expands from a stack at the right edge and returns there on exit.</string>
+    <string name="rr_anim_real_dark">Real Dark</string>
+    <string name="rr_anim_real_dark_desc">A beam reveals the window from darkness and draws the shade back down on exit.</string>
+    <string name="rr_anim_slim_ribbon">Slim Ribbon</string>
+    <string name="rr_anim_slim_ribbon_desc">Alternating horizontal strips slide together and separate on exit.</string>
 </resources>
