@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rr_nav_art_title">Button images</string>
+    <string name="rr_nav_art_hint">Choose a button, then pick an image. Custom images override the selected icon pack. Tap Apply to save.</string>
+    <string name="rr_nav_art_back">Back</string>
+    <string name="rr_nav_art_home">Home</string>
+    <string name="rr_nav_art_recents">Recents</string>
+    <string name="rr_nav_art_choose">Choose image</string>
+    <string name="rr_nav_art_replace">Replace image</string>
+    <string name="rr_nav_art_reset">Use pack icon</string>
+    <string name="rr_nav_art_size">Auto fit · %1$d%%</string>
+    <string name="rr_nav_art_colors">Keep image colors</string>
+    <string name="rr_nav_art_invalid">Choose a visible, still PNG, WebP, or JPEG image.</string>
+    <string name="rr_nav_art_pick_failed">No image picker is available.</string>
+    <string name="rr_nav_art_size_label">Button image size</string>
+</resources>

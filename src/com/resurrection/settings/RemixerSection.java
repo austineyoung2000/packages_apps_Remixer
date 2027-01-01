@@ -68,6 +68,8 @@ public class RemixerSection extends SettingsPreferenceFragment {
         NAVIGATION(R.xml.remixer_navigation, R.string.remixer_navigation,
                 R.string.remixer_navigation_summary, HubPreviewView.NAVIGATION, 96,
                 Navigation.class),
+        PORTAL(R.xml.remixer_portal, R.string.rr_portal_title,
+                R.string.rr_portal_summary, HubPreviewView.PORTAL, 0, Portal.class),
         NAVBAR(R.xml.remixer_navbar, R.string.remixer_navbar_category,
                 R.string.remixer_navbar_summary, HubPreviewView.NAVIGATION, 96, Navbar.class),
         WEATHER(R.xml.remixer_weather, R.string.remixer_weather,
@@ -152,6 +154,13 @@ public class RemixerSection extends SettingsPreferenceFragment {
         @Override
         protected String sectionKey() {
             return "navigation";
+        }
+    }
+
+    public static class Portal extends RemixerSection {
+        @Override
+        protected String sectionKey() {
+            return "portal";
         }
     }
 
@@ -318,6 +327,12 @@ public class RemixerSection extends SettingsPreferenceFragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (section() == Section.PORTAL) {
+            LayoutPreference header = findPreference("remixer_section_header");
+            if (header != null) {
+                bindPortalColors(header, getPrefContext());
+            }
+        }
         final Preference quickSwitch = findPreference("quick_switch_page");
         if (quickSwitch != null) {
             quickSwitch.setSummary(com.resurrection.settings.quickswitch.QuickSwitchSettings
@@ -476,6 +491,12 @@ public class RemixerSection extends SettingsPreferenceFragment {
     /** The live stage: a glow in the hub card's hue under the section's own scene. */
     private static void bindStage(LayoutPreference banner, int title, int summary, int kind,
             int hueOffset, Context context) {
+        ((TextView) banner.findViewById(R.id.remixer_section_title)).setText(title);
+        ((TextView) banner.findViewById(R.id.remixer_section_summary)).setText(summary);
+        if (kind == HubPreviewView.PORTAL) {
+            bindPortalColors(banner, context);
+            return;
+        }
         float[] hsl = new float[3];
         ColorUtils.colorToHSL(context.getColor(android.R.color.system_accent1_500), hsl);
         float hue = hsl[0] + hueOffset;
@@ -498,8 +519,19 @@ public class RemixerSection extends SettingsPreferenceFragment {
         scene.setColors(RemixerHubView.hsl(hue, 0.95f * sat, 0.74f),
                 RemixerHubView.hsl(hue, 0.8f * sat, 0.52f),
                 RemixerHubView.hsl(hue, 0.7f * sat, 0.14f));
-        ((TextView) banner.findViewById(R.id.remixer_section_title)).setText(title);
-        ((TextView) banner.findViewById(R.id.remixer_section_summary)).setText(summary);
+    }
+
+    /** Reuse the Remix it card and its applied palette without rebuilding colors from hue. */
+    private static void bindPortalColors(LayoutPreference banner, Context context) {
+        View card = banner.findViewById(R.id.remixer_section_card);
+        card.setBackground(context.getDrawable(R.drawable.remixer_hero_bg));
+        card.setClipToOutline(true);
+        HubPreviewView scene = banner.findViewById(R.id.remixer_section_stage);
+        scene.setBackdrop(false);
+        scene.setKind(HubPreviewView.PORTAL);
+        scene.setColors(context.getColor(android.R.color.system_accent1_200),
+                context.getColor(android.R.color.system_accent1_400),
+                context.getColor(android.R.color.system_accent1_800));
     }
 
     /**
