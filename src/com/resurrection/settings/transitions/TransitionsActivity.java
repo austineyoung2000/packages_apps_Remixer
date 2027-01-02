@@ -66,7 +66,7 @@ public class TransitionsActivity extends CollapsingToolbarBaseActivity {
             RrAnimationStyle.POWER_OUT};
     private static final String[] SPEED = {RrAnimationStyle.WINDOW_SPEED,
             RrAnimationStyle.TOAST_SPEED, RrAnimationStyle.POWER_SPEED};
-    private static final int[][] ORDER = {
+    private static final int[][] ORDER = withSignatureEffects(new int[][] {
             {RrAnimationStyle.DEFAULT, RrAnimationStyle.PIXEL_DISSOLVE, RrAnimationStyle.FRACTURE,
                     RrAnimationStyle.LIQUID_PEEL, RrAnimationStyle.GRAVITY_WELL,
                     RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO,
@@ -83,7 +83,20 @@ public class TransitionsActivity extends CollapsingToolbarBaseActivity {
                     RrAnimationStyle.PRISM_SHIFT, RrAnimationStyle.DOMINO,
                     RrAnimationStyle.INK_BLEED, RrAnimationStyle.TIME_ECHO, RrAnimationStyle.FADE,
                     RrAnimationStyle.ZOOM, RrAnimationStyle.SLIDE, RrAnimationStyle.ROTATION,
-                    RrAnimationStyle.BOUNCE}};
+                    RrAnimationStyle.BOUNCE}});
+    // Preserve the upstream order and category restrictions. Give the experimental
+    // effects their original IDs and append them after the existing gallery.
+    private static int[][] withSignatureEffects(int[][] stock) {
+        final int count = RrAnimationStyle.MAX_STYLE - RrAnimationStyle.PULSE_COLLAPSE + 1;
+        for (int i = 0; i < stock.length; i++) {
+            final int size = stock[i].length;
+            stock[i] = Arrays.copyOf(stock[i], size + count);
+            for (int j = 0; j < count; j++) {
+                stock[i][size + j] = RrAnimationStyle.PULSE_COLLAPSE + j;
+            }
+        }
+        return stock;
+    }
     private static final int[] NAMES = {R.string.transitions_style_default,
             R.string.transitions_style_rotation, R.string.transitions_style_flip,
             R.string.transitions_style_zoom, R.string.transitions_style_slide,
@@ -91,7 +104,30 @@ public class TransitionsActivity extends CollapsingToolbarBaseActivity {
             R.string.transitions_style_pixel_dissolve, R.string.transitions_style_fracture,
             R.string.transitions_style_liquid_peel, R.string.transitions_style_gravity_well,
             R.string.transitions_style_prism_shift, R.string.transitions_style_domino,
-            R.string.transitions_style_ink_bleed, R.string.transitions_style_time_echo};
+            R.string.transitions_style_ink_bleed, R.string.transitions_style_time_echo,
+            R.string.transitions_style_pulse_collapse,
+            R.string.transitions_style_rift,
+            R.string.transitions_style_shockwave,
+            R.string.transitions_style_phoenix,
+            R.string.transitions_style_resurrection,
+            R.string.transitions_style_eclipse,
+            R.string.transitions_style_neural_surge,
+            R.string.transitions_style_flatline,
+            R.string.transitions_style_quantum_stitch,
+            R.string.transitions_style_rr_overdrive,
+            R.string.transitions_style_singularity,
+            R.string.transitions_style_unicorn_rush,
+            R.string.transitions_style_horn_split,
+            R.string.transitions_style_kangbow,
+            R.string.transitions_style_unicorn_dust,
+            R.string.transitions_style_unicorn_gate,
+            R.string.transitions_style_mane_wave,
+            R.string.transitions_style_stardust_spiral,
+            R.string.transitions_style_kang_crown,
+            R.string.transitions_style_slim_pie,
+            R.string.transitions_style_sidebar_stack,
+            R.string.transitions_style_real_dark,
+            R.string.transitions_style_slim_ribbon};
     private static final int[] SUMMARIES = {R.string.transitions_style_default_summary,
             R.string.transitions_style_rotation_summary, R.string.transitions_style_flip_summary,
             R.string.transitions_style_zoom_summary, R.string.transitions_style_slide_summary,
@@ -103,7 +139,30 @@ public class TransitionsActivity extends CollapsingToolbarBaseActivity {
             R.string.transitions_style_prism_shift_summary,
             R.string.transitions_style_domino_summary,
             R.string.transitions_style_ink_bleed_summary,
-            R.string.transitions_style_time_echo_summary};
+            R.string.transitions_style_time_echo_summary,
+            R.string.transitions_style_pulse_collapse_summary,
+            R.string.transitions_style_rift_summary,
+            R.string.transitions_style_shockwave_summary,
+            R.string.transitions_style_phoenix_summary,
+            R.string.transitions_style_resurrection_summary,
+            R.string.transitions_style_eclipse_summary,
+            R.string.transitions_style_neural_surge_summary,
+            R.string.transitions_style_flatline_summary,
+            R.string.transitions_style_quantum_stitch_summary,
+            R.string.transitions_style_rr_overdrive_summary,
+            R.string.transitions_style_singularity_summary,
+            R.string.transitions_style_unicorn_rush_summary,
+            R.string.transitions_style_horn_split_summary,
+            R.string.transitions_style_kangbow_summary,
+            R.string.transitions_style_unicorn_dust_summary,
+            R.string.transitions_style_unicorn_gate_summary,
+            R.string.transitions_style_mane_wave_summary,
+            R.string.transitions_style_stardust_spiral_summary,
+            R.string.transitions_style_kang_crown_summary,
+            R.string.transitions_style_slim_pie_summary,
+            R.string.transitions_style_sidebar_stack_summary,
+            R.string.transitions_style_real_dark_summary,
+            R.string.transitions_style_slim_ribbon_summary};
     private static final int[] SIDES = {R.id.transitions_appear, R.id.transitions_disappear};
     private static final int[] SIDE_LABELS = {R.string.transitions_appear,
             R.string.transitions_disappear};

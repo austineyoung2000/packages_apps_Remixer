@@ -29,7 +29,9 @@ public final class TransitionsFx {
     public static final int POWER = 2;
 
     private static final String TAG = "TransitionsFx";
-    private static final RuntimeShader[] sMasks = new RuntimeShader[RrAnimationStyle.TIME_ECHO + 1];
+    private static final RuntimeShader[] sMasks = new RuntimeShader[RrAnimationStyle.MAX_STYLE + 1];
+    private static final boolean[] sFailed = new boolean[sMasks.length];
+    private static boolean sLoadingSignature;
     private static final ArrayList<TransitionsFx> sUsers = new ArrayList<>();
     private static int sLoad;
     private static int sAccent;
@@ -107,7 +109,8 @@ public final class TransitionsFx {
         final int accent = mAccent;
         ThreadUtils.postOnBackgroundThread(() -> {
             final RuntimeShader[] masks = new RuntimeShader[sMasks.length];
-            for (int style = RrAnimationStyle.PIXEL_DISSOLVE; style < masks.length; style++) {
+            for (int style = RrAnimationStyle.PIXEL_DISSOLVE;
+                    style <= RrAnimationStyle.TIME_ECHO; style++) {
                 try {
                     masks[style] = RrAnimationStyle.obtainMask(style, accent);
                 } catch (RuntimeException e) {
@@ -133,6 +136,44 @@ public final class TransitionsFx {
         }
     }
 
+    // Preserve the original background warm-up for the stock gallery. With 23 more
+    // effects, compile at most one signature shader at a time when a visible tile
+    // or the stage actually needs it. No extra shader work on the UI thread.
+    private void requestSignature(int style) {
+        if (!sReady || !sUsers.contains(this) || sLoadingSignature || sFailed[style]
+                || sMasks[style] != null) {
+            return;
+        }
+        sLoadingSignature = true;
+        final int load = sLoad;
+        final int accent = sAccent;
+        ThreadUtils.postOnBackgroundThread(() -> {
+            RuntimeShader shader = null;
+            try {
+                shader = RrAnimationStyle.obtainMask(style, accent);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "No signature shader for style " + style, e);
+            }
+            final RuntimeShader result = shader;
+            ThreadUtils.postOnMainThread(() -> {
+                if (load != sLoad) {
+                    if (result != null) RrAnimationStyle.recycleMask(style, result);
+                    return;
+                }
+                sLoadingSignature = false;
+                if (result != null) {
+                    if (accent != sAccent) result.setColorUniform("accent", sAccent);
+                    sMasks[style] = result;
+                } else {
+                    sFailed[style] = true;
+                }
+                for (TransitionsFx user : new ArrayList<>(sUsers)) {
+                    user.mReady.run();
+                }
+            });
+        });
+    }
+
     public void release() {
         if (!sUsers.remove(this)) {
             return;
@@ -148,6 +189,8 @@ public final class TransitionsFx {
         }
         sLoad++;
         sReady = false;
+        sLoadingSignature = false;
+        Arrays.fill(sFailed, false);
         recycle(sMasks);
         Arrays.fill(sMasks, null);
     }
@@ -199,6 +242,10 @@ public final class TransitionsFx {
         }
         final float visibility = enter ? p : 1f - p;
         final RuntimeShader mask = sReady ? sMasks[style] : null;
+        if (mask == null && canvas.isHardwareAccelerated()
+                && RrAnimationStyle.isSignatureStyle(style)) {
+            requestSignature(style);
+        }
         canvas.translate(x, y);
         if (style == RrAnimationStyle.FRACTURE && surface == WINDOWS) {
             page.shards(mAccent).draw(canvas, visibility);
@@ -208,13 +255,25 @@ public final class TransitionsFx {
         } else {
             final float w = page.bitmap.getWidth();
             final float h = page.bitmap.getHeight();
-            mask.setInputShader("page", page.shader);
-            mask.setFloatUniform("size", w, h);
-            mask.setFloatUniform("visibility", visibility);
-            mMask.setShader(mask);
-            canvas.clipRect(0, 0, w, h);
-            canvas.drawRect(0, 0, w, h, mMask);
-            mMask.setShader(null);
+            try {
+                mask.setInputShader("page", page.shader);
+                mask.setFloatUniform("size", w, h);
+                mask.setFloatUniform("visibility", visibility);
+                mMask.setShader(mask);
+                canvas.clipRect(0, 0, w, h);
+                canvas.drawRect(0, 0, w, h, mMask);
+            } catch (RuntimeException e) {
+                // An unsupported experimental program is a fade, not a broken gallery.
+                if (!RrAnimationStyle.isSignatureStyle(style)) throw e;
+                sFailed[style] = true;
+                sMasks[style] = null;
+                // Discard the failing shader instead of returning it to the idle cache.
+                Log.w(TAG, "Using preview fade for style " + style, e);
+                mLayer.setAlpha(Math.round(255 * visibility));
+                canvas.drawBitmap(page.bitmap, 0, 0, mLayer);
+            } finally {
+                mMask.setShader(null);
+            }
         }
         canvas.restoreToCount(save);
     }
